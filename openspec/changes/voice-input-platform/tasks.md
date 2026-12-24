@@ -1,9 +1,11 @@
 # Tasks
 
+> 进度更新（2026-12-24）：1.1、1.2 已完成；1.3 已完成包名与 README 改名，但 `privacy_policy.txt` 和 `SettingsActivity.kt` 中的项目主页链接仍指向 `stormrise/fcitx5-sensevoice`，需要改为 `sterraMind/fcitx5-voice` 后重新构建验证。3.3、3.5 的 Android 本地导入、切换与删除已实现并在测试机 A 上通过，Rust 模型清单、下载任务与仪器测试未做。4.3 已接入 sherpa-onnx CT-Transformer 标点，模型清单驱动的伴随标点未做。7.3 的单元测试、lint 与 debug 构建已通过，release 签名、APK 去模型权重和 cargo 检查未做。
+
 ## 1. 调研收尾与仓库治理
 
-- [ ] 1.1 汇总市场竞品与技术可行性调研，核对许可证、模型来源、Rust 推理后端和 Android 设备限制，并将确定结论写入 `docs/internal/research/` 与公开文档。验证：`tech-feasibility.md`、`upstream-repo-audit.md`、市场调研与 `requirements-review.md` 的事实一致；更新 `design.md` 与相关 spec；运行 `openspec validate voice-input-platform --strict` 通过。
-- [ ] 1.2 将仓库初始化为独立新仓库，保留上游提交历史并设置 `upstream` 远程，确认 `LICENSE`、`NOTICE`、`THIRD_PARTY_NOTICES.md` 保留完整。验证：`git log --oneline` 包含上游提交；`git remote -v` 同时包含 `origin` 与 `upstream`；许可证检查脚本通过。
+- [x] 1.1 汇总市场竞品与技术可行性调研，核对许可证、模型来源、Rust 推理后端和 Android 设备限制，并将确定结论写入 `docs/internal/research/` 与公开文档。验证：`tech-feasibility.md`、`upstream-repo-audit.md`、市场调研与 `requirements-review.md` 的事实一致；更新 `design.md` 与相关 spec；运行 `openspec validate voice-input-platform --strict` 通过。
+- [x] 1.2 将仓库初始化为独立新仓库，保留上游提交历史并设置 `upstream` 远程，确认 `LICENSE`、`NOTICE`、`THIRD_PARTY_NOTICES.md` 保留完整。验证：`git log --oneline` 包含上游提交；`git remote -v` 同时包含 `origin` 与 `upstream`；许可证检查脚本通过。
 - [ ] 1.3 将应用名称、应用标识与包名替换为 `Fcitx5 Voice` 与 `org.fcitx.fcitx5.android.voice`，移除上游品牌文案，更新 README、隐私说明与发布检查表中的应用标识。验证：`rg "fcitx5sensevoice|fcitx5-sensevoice" app docs README.md` 仅在归属说明中命中；`./gradlew --no-daemon assembleDebug` 通过；安装包 `applicationId` 为 `org.fcitx.fcitx5.android.voice`。
 - [ ] 1.4 建立 `core/` Rust 工作区并配置 CI：格式检查、Clippy、单元测试、Android arm64 交叉构建检查与 OpenSpec 校验。验证：`cargo fmt --all -- --check`、`cargo clippy --workspace --all-targets -- -D warnings`、`cargo test --workspace` 全部通过；CI 工作流在测试分支通过。
 

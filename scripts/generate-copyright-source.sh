@@ -3,24 +3,28 @@ set -eu
 
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 out="$root/docs/copyright/源程序鉴别材料.txt"
-src_dir="$root/app/src/main/java/com/fcitx5sensevoice"
+src_dir="$root/app/src/main/java/org/fcitx/fcitx5/android/voice"
 lines_per_page=50
-software_name="Fcitx5 SenseVoice安卓离线语音输入法软件 V1.0"
+software_name="Fcitx5 Voice安卓离线语音输入法软件 V1.0"
 
 mkdir -p "$(dirname "$out")"
 : >"$out.tmp"
 
 files=(
+    AppSettings.kt
     AsrEngine.kt
     AudioBuffer.kt
     AudioRecorder.kt
-    AppSettings.kt
     LegalDocumentActivity.kt
+    ModelCatalog.kt
     ModelManager.kt
     PcmAudioRecorder.kt
-    SenseVoiceEngine.kt
+    PunctuationProcessor.kt
     SettingsActivity.kt
+    SherpaAsrEngine.kt
     SileroVadSegmenter.kt
+    TextNormalizer.kt
+    TextPostProcessor.kt
     Transcript.kt
     VoiceInputMethodService.kt
     VoiceState.kt

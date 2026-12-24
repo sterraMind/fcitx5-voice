@@ -26,10 +26,9 @@ sensevoice_models/src/main/assets/models/
 app/libs/
 local-deps/
 
-# Local engineering notes; keep on the development machine only.
-docs/progress.md
-docs/toolchain.md
-docs/upstream-notes.md
+# Internal research and working notes; keep on the development machine only.
+docs/internal/
+.tmp-run/
 
 # Software copyright registration drafts with personal identifiers (use docs/copyright.example/).
 docs/copyright/

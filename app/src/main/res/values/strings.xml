@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Fcitx5 SenseVoice</string>
+    <string name="app_name">Fcitx5 Voice</string>
     <string name="voice_input">Voice input</string>
     <string name="settings_title">Voice input settings</string>
     <string name="settings_description">Changes are saved automatically and take effect the next time you open the voice panel.</string>
@@ -9,9 +9,26 @@
     <string name="ui_theme">外观 / Appearance</string>
     <string name="ui_theme_description">Follow the system theme, or always use light or dark</string>
     <string name="ime_section">Input method</string>
-    <string name="ime_enabled">Fcitx5 SenseVoice is enabled in system keyboard settings.</string>
+    <string name="ime_enabled">Fcitx5 Voice is enabled in system keyboard settings.</string>
     <string name="ime_disabled">Not enabled yet. Turn it on in system keyboard settings.</string>
     <string name="open_ime_settings">Open input method settings</string>
+    <string name="model_section">Recognition model</string>
+    <string name="active_model">Selected model</string>
+    <string name="model_status_loading">Checking installed models…</string>
+    <string name="model_status_ready">%1$s · %2$s · %3$s</string>
+    <string name="model_status_error">Model error: %1$s</string>
+    <string name="import_model">Import model package (ZIP)</string>
+    <string name="uninstall_model">Uninstall selected model</string>
+    <string name="model_import_success">Imported model: %1$s</string>
+    <string name="model_import_failed">Import failed: %1$s</string>
+    <string name="model_uninstalled">Model uninstalled</string>
+    <string name="use_punctuation">Automatic punctuation</string>
+    <string name="use_punctuation_description">Restore punctuation offline using the CT-Transformer model</string>
+    <string name="use_auto_correction">Automatic correction</string>
+    <string name="use_auto_correction_description">Apply spacing cleanup and your custom replacement rules</string>
+    <string name="edit_correction_rules">Custom replacement rules</string>
+    <string name="correction_rules_title">Replacement rules</string>
+    <string name="correction_rules_hint">One rule per line: source=&gt;replacement</string>
     <string name="recognition_section">Recognition</string>
     <string name="recognition_language">Recognition language</string>
     <string name="recognition_language_description">Detect automatically or force a SenseVoice language</string>
@@ -26,7 +43,7 @@
     <string name="permission_section">Microphone</string>
     <string name="permission_granted">Microphone access granted. Audio stays on this device.</string>
     <string name="reset_defaults">Reset to defaults</string>
-    <string name="permission_explanation">Fcitx5 SenseVoice needs the microphone to capture speech locally. Recordings are not uploaded.</string>
+    <string name="permission_explanation">Fcitx5 Voice needs the microphone to capture speech locally. Recordings are not uploaded.</string>
     <string name="grant_permission">Grant microphone access</string>
     <string name="permission_denied">Microphone access was denied. Return to the input method and try again.</string>
     <string name="navigate_back">Back</string>

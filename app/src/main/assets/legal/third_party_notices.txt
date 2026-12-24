@@ -3,8 +3,8 @@ Third-Party Notices
 Original source and documentation in this app are licensed under Apache-2.0 (Copyright 2026 stormrise). Third-party runtimes, models, model weights, names, and marks are not relicensed.
 
 Dependency summary
-- sherpa-onnx v1.13.6 (Android AAR via JitPack): Apache-2.0
-  https://github.com/k2-fsa/sherpa-onnx/tree/v1.13.6
+- sherpa-onnx v1.13.8 (Android AAR via JitPack): Apache-2.0
+  https://github.com/k2-fsa/sherpa-onnx/tree/v1.13.8
 - ONNX Runtime 1.27.1 (inside sherpa-onnx AAR): MIT
   https://github.com/microsoft/onnxruntime/tree/v1.27.1
   Full ThirdPartyNotices.txt is bundled separately in this app.
@@ -16,6 +16,9 @@ Dependency summary
   https://github.com/FunAudioLLM/SenseVoice
 - SenseVoice-derived WSYue model weights and tokens (2025-09-09 INT8 conversion): Apache-2.0 on the source model card
   Converted from ASLP-lab/WSYue-ASR/sensevoice_small_yue
+- sherpa-onnx punctuation model, CT-Transformer zh-en vocab272727 INT8 (2024-04-12): Apache-2.0 on the source model card
+  Converted from iic/punc_ct-transformer_zh-cn-common-vocab272727-pytorch
+  https://github.com/k2-fsa/sherpa-onnx/releases/tag/punctuation-models
 
 MIT License — ONNX Runtime
 Copyright (c) Microsoft Corporation

@@ -1,0 +1,81 @@
+package org.fcitx.fcitx5.android.voice
+
+internal data class CorrectionRule(val from: String, val to: String)
+
+/**
+ * Deterministic text cleanup and user-defined replacement rules for offline auto-correction.
+ * No network access and no fabricated dictionary entries.
+ */
+internal object TextNormalizer {
+    private val PUNCTUATION = Regex("[，。！？、；：,.!?;:…]+")
+    private val CJK = "\\p{IsHan}"
+    private val CJK_TO_CJK_SPACE = Regex("($CJK)[ \\t]+($CJK)")
+    private val CJK_TO_ASCII_SPACE = Regex("($CJK)([A-Za-z])")
+    private val ASCII_TO_CJK_SPACE = Regex("([A-Za-z])($CJK)")
+    private val DIGIT_TO_CJK_SPACE = Regex("([0-9])[ \\t]+($CJK)")
+    private val CJK_TO_DIGIT_SPACE = Regex("($CJK)[ \\t]+([0-9])")
+    private val MULTIPLE_SPACES = Regex("[ \\t]{2,}")
+    private val REPEATED_PUNCTUATION = Regex("([，。！？、；：,.!?;:])\\1+")
+    private val CJK_PUNCTUATION = "[，。！？、；：]"
+    private val SPACE_BEFORE_CJK_PUNCTUATION = Regex("[ \\t]+($CJK_PUNCTUATION)")
+    private val SPACE_AFTER_CJK_PUNCTUATION = Regex("($CJK_PUNCTUATION)[ \\t]+")
+    private val TRAILING_COMMA = Regex("[，、,;；:：]+$")
+
+    fun normalize(text: String, rules: List<CorrectionRule> = emptyList()): String {
+        if (text.isBlank()) return ""
+        var result = text
+            .replace('\u00a0', ' ')
+            .replace('\u3000', ' ')
+            .replace('\r', ' ')
+            .replace('\n', ' ')
+            .trim()
+        if (rules.isNotEmpty()) result = applyRules(result, rules)
+        result = result
+            .replace(REPEATED_PUNCTUATION, "$1")
+            .replace(SPACE_BEFORE_CJK_PUNCTUATION, "$1")
+            .replace(SPACE_AFTER_CJK_PUNCTUATION, "$1")
+            .replace(TRAILING_COMMA, "")
+        while (true) {
+            val collapsed = result.replace(CJK_TO_CJK_SPACE, "$1$2")
+            if (collapsed == result) break
+            result = collapsed
+        }
+        result = result
+            .replace(DIGIT_TO_CJK_SPACE, "$1$2")
+            .replace(CJK_TO_DIGIT_SPACE, "$1$2")
+            .replace(CJK_TO_ASCII_SPACE, "$1 $2")
+            .replace(ASCII_TO_CJK_SPACE, "$1 $2")
+            .replace(MULTIPLE_SPACES, " ")
+            .trim()
+        return result
+    }
+
+    /**
+     * Removes punctuation already emitted by ASR so the punctuation model can restore it
+     * without producing duplicate marks.
+     */
+    fun stripPunctuation(text: String): String =
+        text.replace(PUNCTUATION, " ").replace(MULTIPLE_SPACES, " ").trim()
+
+    fun applyRules(text: String, rules: List<CorrectionRule>): String =
+        rules.sortedByDescending { it.from.length }.fold(text) { current, rule ->
+            if (rule.from.isEmpty()) current else current.replace(rule.from, rule.to)
+        }
+
+    /** Parses user rules in `source=>replacement` or `source=replacement` format, one per line. */
+    fun parseRules(raw: String): List<CorrectionRule> = raw.lineSequence()
+        .map { it.trim() }
+        .filter { it.isNotEmpty() && !it.startsWith("#") }
+        .mapNotNull { line ->
+            val arrowIndex = line.indexOf("=>")
+            val (from, to) = if (arrowIndex >= 0) {
+                line.substring(0, arrowIndex).trim() to line.substring(arrowIndex + 2).trim()
+            } else {
+                val equalsIndex = line.indexOf('=')
+                if (equalsIndex < 0) return@mapNotNull null
+                line.substring(0, equalsIndex).trim() to line.substring(equalsIndex + 1).trim()
+            }
+            if (from.isEmpty()) null else CorrectionRule(from, to)
+        }
+        .toList()
+}

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Fcitx5 SenseVoice</string>
+    <string name="app_name">Fcitx5 Voice</string>
     <string name="voice_input">음성 입력</string>
     <string name="settings_title">음성 입력 설정</string>
     <string name="settings_description">변경 사항은 자동 저장되며, 다음에 음성 패널을 열 때 적용됩니다.</string>
@@ -9,9 +9,26 @@
     <string name="ui_theme">外观 / Appearance</string>
     <string name="ui_theme_description">시스템 설정을 따르거나 밝게·어둡게 고정할 수 있습니다</string>
     <string name="ime_section">입력기</string>
-    <string name="ime_enabled">시스템 키보드 설정에서 Fcitx5 SenseVoice가 켜져 있습니다.</string>
+    <string name="ime_enabled">시스템 키보드 설정에서 Fcitx5 Voice가 켜져 있습니다.</string>
     <string name="ime_disabled">아직 켜져 있지 않습니다. 시스템 키보드 설정에서 이 입력기를 켜세요.</string>
     <string name="open_ime_settings">입력기 설정 열기</string>
+    <string name="model_section">인식 모델</string>
+    <string name="active_model">선택한 모델</string>
+    <string name="model_status_loading">설치된 모델 확인 중…</string>
+    <string name="model_status_ready">%1$s · %2$s · %3$s</string>
+    <string name="model_status_error">모델 오류: %1$s</string>
+    <string name="import_model">모델 패키지 가져오기(ZIP)</string>
+    <string name="uninstall_model">선택한 모델 삭제</string>
+    <string name="model_import_success">모델을 가져왔습니다: %1$s</string>
+    <string name="model_import_failed">가져오기 실패: %1$s</string>
+    <string name="model_uninstalled">모델을 삭제했습니다</string>
+    <string name="use_punctuation">자동 문장부호</string>
+    <string name="use_punctuation_description">CT-Transformer 모델로 오프라인 문장부호를 복원합니다</string>
+    <string name="use_auto_correction">자동 교정</string>
+    <string name="use_auto_correction_description">공백 정리와 사용자 치환 규칙을 적용합니다</string>
+    <string name="edit_correction_rules">사용자 치환 규칙</string>
+    <string name="correction_rules_title">치환 규칙</string>
+    <string name="correction_rules_hint">한 줄에 하나: 원문=&gt;바꿀 내용</string>
     <string name="recognition_section">인식</string>
     <string name="recognition_language">인식 언어</string>
     <string name="recognition_language_description">자동 감지하거나 SenseVoice 언어를 지정합니다</string>
@@ -26,7 +43,7 @@
     <string name="permission_section">마이크</string>
     <string name="permission_granted">마이크 권한이 허용되었습니다. 녹음은 이 기기에서만 처리됩니다.</string>
     <string name="reset_defaults">기본값으로 되돌리기</string>
-    <string name="permission_explanation">Fcitx5 SenseVoice는 기기에서 음성을 수집하려면 마이크 권한이 필요합니다. 녹음은 업로드되지 않습니다.</string>
+    <string name="permission_explanation">Fcitx5 Voice는 기기에서 음성을 수집하려면 마이크 권한이 필요합니다. 녹음은 업로드되지 않습니다.</string>
     <string name="grant_permission">마이크 권한 허용</string>
     <string name="permission_denied">마이크 권한이 없습니다. 입력기로 돌아가 다시 시도하세요.</string>
     <string name="navigate_back">뒤로</string>

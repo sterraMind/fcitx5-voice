@@ -1,5 +1,13 @@
 import java.util.Properties
 
+// Optional override for environments where AAPT2 cannot use the default build directory.
+// Pass -PvoiceBuildRoot=<path> or set VOICE_BUILD_ROOT to redirect this module's build output.
+val voiceBuildRoot = providers.gradleProperty("voiceBuildRoot").orNull
+    ?: System.getenv("VOICE_BUILD_ROOT")
+if (!voiceBuildRoot.isNullOrBlank()) {
+    layout.buildDirectory.set(File(voiceBuildRoot, "app"))
+}
+
 plugins {
     id("com.android.application")
 }
@@ -11,15 +19,15 @@ if (keystorePropertiesFile.exists()) {
 }
 
 android {
-    namespace = "com.fcitx5sensevoice"
+    namespace = "org.fcitx.fcitx5.android.voice"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.fcitx5sensevoice"
+        applicationId = "org.fcitx.fcitx5.android.voice"
         minSdk = 28
         targetSdk = 36
-        versionCode = 8
-        versionName = "0.1.7"
+        versionCode = 9
+        versionName = "0.2.0"
 
         ndk {
             abiFilters += "arm64-v8a"

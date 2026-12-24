@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Fcitx5 SenseVoice</string>
+    <string name="app_name">Fcitx5 Voice</string>
     <string name="voice_input">音声入力</string>
     <string name="settings_title">音声入力の設定</string>
     <string name="settings_description">変更は自動保存され、次に音声パネルを開いたときに反映されます。</string>
@@ -9,9 +9,26 @@
     <string name="ui_theme">外观 / Appearance</string>
     <string name="ui_theme_description">システムのテーマに従うか、ライト・ダークを固定します</string>
     <string name="ime_section">入力方法</string>
-    <string name="ime_enabled">Fcitx5 SenseVoice はシステムのキーボード設定で有効です。</string>
+    <string name="ime_enabled">Fcitx5 Voice はシステムのキーボード設定で有効です。</string>
     <string name="ime_disabled">まだ有効になっていません。システムのキーボード設定でオンにしてください。</string>
     <string name="open_ime_settings">入力方法の設定を開く</string>
+    <string name="model_section">認識モデル</string>
+    <string name="active_model">選択中のモデル</string>
+    <string name="model_status_loading">インストール済みモデルを確認中…</string>
+    <string name="model_status_ready">%1$s · %2$s · %3$s</string>
+    <string name="model_status_error">モデルのエラー：%1$s</string>
+    <string name="import_model">モデルパッケージを読み込む（ZIP）</string>
+    <string name="uninstall_model">選択中のモデルを削除</string>
+    <string name="model_import_success">モデルを読み込みました：%1$s</string>
+    <string name="model_import_failed">読み込みに失敗しました：%1$s</string>
+    <string name="model_uninstalled">モデルを削除しました</string>
+    <string name="use_punctuation">自動句読点</string>
+    <string name="use_punctuation_description">CT-Transformer モデルでオフラインの句読点を補います</string>
+    <string name="use_auto_correction">自動修正</string>
+    <string name="use_auto_correction_description">空白の整形と独自の置換ルールを適用します</string>
+    <string name="edit_correction_rules">独自の置換ルール</string>
+    <string name="correction_rules_title">置換ルール</string>
+    <string name="correction_rules_hint">1 行に 1 ルール：元の文字=&gt;置換後の文字</string>
     <string name="recognition_section">認識</string>
     <string name="recognition_language">認識言語</string>
     <string name="recognition_language_description">自動検出、または SenseVoice の言語を指定します</string>
@@ -26,7 +43,7 @@
     <string name="permission_section">マイク</string>
     <string name="permission_granted">マイクへのアクセスが許可されています。録音はこの端末内でのみ処理されます。</string>
     <string name="reset_defaults">デフォルトに戻す</string>
-    <string name="permission_explanation">Fcitx5 SenseVoice は端末上で音声を取得するため、マイク権限が必要です。録音はアップロードされません。</string>
+    <string name="permission_explanation">Fcitx5 Voice は端末上で音声を取得するため、マイク権限が必要です。録音はアップロードされません。</string>
     <string name="grant_permission">マイクへのアクセスを許可</string>
     <string name="permission_denied">マイク権限がありません。入力方法に戻って再試行してください。</string>
     <string name="navigate_back">戻る</string>

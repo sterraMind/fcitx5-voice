@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Fcitx5 SenseVoice</string>
+    <string name="app_name">Fcitx5 Voice</string>
     <string name="voice_input">语音输入</string>
     <string name="settings_title">语音输入设置</string>
     <string name="settings_description">设置会自动保存，并在下次打开语音输入面板时生效。</string>
@@ -9,9 +9,26 @@
     <string name="ui_theme">外观 / Appearance</string>
     <string name="ui_theme_description">跟随系统，或手动指定浅色 / 深色 · Follow system, or set light or dark</string>
     <string name="ime_section">输入法</string>
-    <string name="ime_enabled">已在系统中启用 Fcitx5 SenseVoice。</string>
+    <string name="ime_enabled">已在系统中启用 Fcitx5 Voice。</string>
     <string name="ime_disabled">尚未启用。请在系统键盘设置中打开本输入法。</string>
     <string name="open_ime_settings">打开输入法设置</string>
+    <string name="model_section">识别模型</string>
+    <string name="active_model">当前模型</string>
+    <string name="model_status_loading">正在检查已安装模型…</string>
+    <string name="model_status_ready">%1$s · %2$s · %3$s</string>
+    <string name="model_status_error">模型错误：%1$s</string>
+    <string name="import_model">导入模型包（ZIP）</string>
+    <string name="uninstall_model">卸载当前模型</string>
+    <string name="model_import_success">已导入模型：%1$s</string>
+    <string name="model_import_failed">导入失败：%1$s</string>
+    <string name="model_uninstalled">已卸载模型</string>
+    <string name="use_punctuation">自动标点</string>
+    <string name="use_punctuation_description">使用 CT-Transformer 模型在本地补全文标点</string>
+    <string name="use_auto_correction">自动纠错</string>
+    <string name="use_auto_correction_description">整理中英文空格并应用自定义替换规则</string>
+    <string name="edit_correction_rules">自定义替换规则</string>
+    <string name="correction_rules_title">替换规则</string>
+    <string name="correction_rules_hint">每行一条规则：原文=&gt;替换文本</string>
     <string name="recognition_section">识别</string>
     <string name="recognition_language">识别语言</string>
     <string name="recognition_language_description">自动识别或强制指定 SenseVoice 语言</string>
@@ -26,7 +43,7 @@
     <string name="permission_section">麦克风</string>
     <string name="permission_granted">已授予麦克风权限，录音只在设备本地处理。</string>
     <string name="reset_defaults">恢复默认设置</string>
-    <string name="permission_explanation">Fcitx5 SenseVoice 需要麦克风权限才能在设备本地采集语音。录音不会上传。</string>
+    <string name="permission_explanation">Fcitx5 Voice 需要麦克风权限才能在设备本地采集语音。录音不会上传。</string>
     <string name="grant_permission">授予麦克风权限</string>
     <string name="permission_denied">未授予麦克风权限。请返回输入法后重试。</string>
     <string name="navigate_back">返回</string>

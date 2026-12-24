@@ -182,6 +182,70 @@
 
             <TextView
                 style="@style/SettingsSectionTitle.First"
+                android:text="@string/model_section" />
+
+            <TextView
+                style="@style/SettingsItemTitle"
+                android:text="@string/active_model" />
+
+            <TextView
+                android:id="@+id/model_status"
+                style="@style/SettingsItemDescription"
+                android:text="@string/model_status_loading" />
+
+            <Spinner
+                android:id="@+id/model_spinner"
+                style="@style/SettingsSpinner" />
+
+            <Button
+                android:id="@+id/import_model"
+                style="@style/SettingsPrimaryButton"
+                android:text="@string/import_model" />
+
+            <Button
+                android:id="@+id/uninstall_model"
+                style="@style/SettingsSecondaryButton"
+                android:text="@string/uninstall_model" />
+
+            <View style="@style/SettingsDivider" />
+
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/use_punctuation"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="@string/use_punctuation"
+                android:textColor="@color/voice_text_primary"
+                android:textSize="16sp" />
+
+            <TextView
+                style="@style/SettingsItemDescription"
+                android:text="@string/use_punctuation_description" />
+
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/use_auto_correction"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:minHeight="48dp"
+                android:text="@string/use_auto_correction"
+                android:textColor="@color/voice_text_primary"
+                android:textSize="16sp" />
+
+            <TextView
+                style="@style/SettingsItemDescription"
+                android:text="@string/use_auto_correction_description" />
+
+            <Button
+                android:id="@+id/edit_correction_rules"
+                style="@style/SettingsSecondaryButton"
+                android:text="@string/edit_correction_rules" />
+        </LinearLayout>
+
+        <LinearLayout style="@style/SettingsCard">
+
+            <TextView
+                style="@style/SettingsSectionTitle.First"
                 android:text="@string/recognition_section" />
 
             <TextView

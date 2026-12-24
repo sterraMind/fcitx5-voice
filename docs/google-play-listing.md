@@ -7,17 +7,17 @@ Use this document when filling in Google Play Console. Assets are generated unde
 1. Join the tester Google Group: **stormrisebeta@googlegroups.com**
 2. Open the Closed testing link and install from Google Play
 
-[![Get it on Google Play](play-store/google-play-badge-en.png)](https://play.google.com/apps/testing/com.fcitx5sensevoice)
+[![Get it on Google Play](play-store/google-play-badge-en.png)](https://play.google.com/apps/testing/org.fcitx.fcitx5.android.voice)
 
-中文版徽章：[![在 Google Play 上加入测试](play-store/google-play-badge-zh-cn.png)](https://play.google.com/apps/testing/com.fcitx5sensevoice)
+中文版徽章：[![在 Google Play 上加入测试](play-store/google-play-badge-zh-cn.png)](https://play.google.com/apps/testing/org.fcitx.fcitx5.android.voice)
 
 | Field | Value |
 |---|---|
 | Track | Closed testing → Alpha |
-| Version | `0.1.7` (version code `8`) |
+| Version | `0.2.0` (version code `9`) |
 | Tester Google Group | stormrisebeta@googlegroups.com |
-| Join on the web | https://play.google.com/apps/testing/com.fcitx5sensevoice |
-| Join on Android | https://play.google.com/store/apps/details?id=com.fcitx5sensevoice |
+| Join on the web | https://play.google.com/apps/testing/org.fcitx.fcitx5.android.voice |
+| Join on Android | https://play.google.com/store/apps/details?id=org.fcitx.fcitx5.android.voice |
 
 Testers must join the Google Group before the Play links work on device.
 
@@ -25,9 +25,9 @@ Testers must join the Google Group before the Play links work on device.
 
 | Field | Value |
 |---|---|
-| Package name | `com.fcitx5sensevoice` |
-| Version name | `0.1.7` |
-| Version code | `8` |
+| Package name | `org.fcitx.fcitx5.android.voice` |
+| Version name | `0.2.0` |
+| Version code | `9` |
 | Default language | Chinese (Simplified) |
 | Category | Tools or Productivity |
 | Contact | Configure in Play Console (not stored in this repository) |
@@ -37,18 +37,20 @@ Testers must join the Google Group before the Play links work on device.
 ## Short description (80 chars)
 
 ```text
-纯离线中文语音输入法，本地 SenseVoice 识别，无需联网，保护隐私。
+纯离线语音输入法，支持本地模型导入、自动标点和自动纠错，无需联网。
 ```
 
 ## Full description
 
 ```text
-Fcitx5 SenseVoice 是一款纯离线的 Android 语音输入法。
+Fcitx5 Voice 是一款纯离线的 Android 语音输入法。
 
-通过 sherpa-onnx、Silero VAD 和 SenseVoice 模型，在设备本地完成语音识别，无需网络连接，不上传录音，不包含广告或遥测。
+通过 sherpa-onnx、Silero VAD 和本地 ASR 模型，在设备本地完成语音识别，无需网络连接，不上传录音，不包含广告或遥测。
 
 主要特性：
 • 完全离线：不申请网络权限，录音仅在本地处理
+• 模型导入：在设置页导入本地 ZIP 模型包并切换识别模型
+• 自动标点与自动纠错：内置标点模型，支持自定义替换规则
 • 多语言识别：支持普通话、粤语、英语、日语、韩语及自动识别
 • 与 Fcitx5 配合：Fcitx5 可通过语音输入按钮切换到此输入法
 • 可配置：识别语言、智能格式化（ITN）、收音灵敏度、停顿结束时长
@@ -68,9 +70,12 @@ Fcitx5 SenseVoice 是一款纯离线的 Android 语音输入法。
 • 按语音停顿分段提交，非逐字流式显示
 ```
 
-## Release notes (v0.1.7)
+## Release notes (v0.2.0)
 
 ```text
+• 支持导入本地 ZIP 模型包并在设置页切换识别模型
+• 新增自动标点与可配置自动纠错规则
+• 识别引擎支持 SenseVoice、Paraformer、Whisper、FunASR Nano、Qwen3-ASR 模型族
 • 界面语言改用系统级应用语言设置，Android 12 及以下重启后也能保持
 • 修复深色模式下设置页按钮文字看不清
 • 设置页、说明页滚动时不再压到状态栏和导航栏
@@ -80,7 +85,7 @@ Fcitx5 SenseVoice 是一款纯离线的 Android 语音输入法。
 ## Release notes (v0.1.5)
 
 ```text
-• 启动器名称改回 Fcitx5 SenseVoice
+• 启动器名称改回 Fcitx5 Voice
 • 修复设置页手动切换界面语言
 ```
 

@@ -22,7 +22,7 @@ adb shell ime list -a
 Expected component:
 
 ```text
-com.fcitx5sensevoice/.VoiceInputMethodService
+org.fcitx.fcitx5.android.voice/.VoiceInputMethodService
 ```
 
 Enable the IME from Android's keyboard/input-method settings. Do not replace the user's default input method through ADB without explicit confirmation.
@@ -31,10 +31,10 @@ Enable the IME from Android's keyboard/input-method settings. Do not replace the
 
 1. Open Fcitx5 Android settings.
 2. Enable **显示语音输入按钮**.
-3. If the version exposes a preferred voice-input selector, choose **Fcitx5 SenseVoice**.
+3. If the version exposes a preferred voice-input selector, choose **Fcitx5 Voice**.
 4. Open a normal, non-password text field.
 5. Confirm Fcitx5 shows the voice-input button.
-6. Tap it and confirm Android switches to **Fcitx5 SenseVoice**.
+6. Tap it and confirm Android switches to **Fcitx5 Voice**.
 
 Capture diagnostics if discovery or switching fails:
 
@@ -48,17 +48,35 @@ Do not continue to microphone or ASR implementation if this integration check fa
 
 ## Settings
 
-1. Open **Fcitx5 SenseVoice** from the Android launcher.
-2. Confirm language offers automatic, Mandarin, Cantonese, English, Japanese, and Korean.
-3. Select **Automatic**, disable smart formatting, choose a different sensitivity and endpoint silence, then leave the page.
-4. Reopen the page and confirm all values persisted.
-5. Return to a text field, open the voice panel, and confirm logcat reports `MODEL_INIT_SUCCESS language=auto` with the selected VAD values.
-6. Restore defaults and confirm the next voice-panel initialization reports `language=zh`, ITN enabled, threshold `0.25`, and endpoint silence `0.7`.
-7. Confirm the microphone section shows the current permission state and can launch the system permission request when access is missing.
+1. Open **Fcitx5 Voice** from the Android launcher.
+2. Confirm the **识别模型** section lists the bundled SenseVoice model and offers **导入模型包（ZIP）**.
+3. Confirm automatic punctuation and auto-correction switches are present and persist after leaving and reopening the page.
+4. Enter a custom rule such as `测试=>测试通过`, leave the page, and confirm the rule remains after reopening.
+5. Confirm language offers automatic, Mandarin, Cantonese, English, Japanese, and Korean.
+6. Select **Automatic**, disable smart formatting, choose a different sensitivity and endpoint silence, then leave the page.
+7. Reopen the page and confirm all values persisted.
+8. Return to a text field, open the voice panel, and confirm logcat reports `MODEL_INIT_SUCCESS` with the selected settings.
+9. Restore defaults and confirm the next voice-panel initialization reports the default language, ITN, threshold `0.25`, and endpoint silence `0.7`.
+10. Confirm the microphone section shows the current permission state and can launch the system permission request when access is missing.
+
+### Imported model check
+
+1. Build a ZIP with `scripts/package-model.py` or another ZIP tool, using `manifest.json` from `docs/model-packages.md`.
+2. Tap **导入模型包（ZIP）**, choose the ZIP, and confirm the model appears in the selector.
+3. Select the imported model, open a text field, and confirm the voice panel initializes it without crashing.
+4. Remove the imported model and confirm the selector falls back to the bundled model.
+5. Try importing a ZIP with a wrong checksum and confirm the app reports an error and does not install it.
+
+### Punctuation and auto-correction check
+
+1. Enable punctuation and auto-correction, open a text field, and dictate a short Chinese sentence with a pause.
+2. Confirm the committed text contains punctuation.
+3. Add a rule that maps a phrase you can dictate reliably, dictate that phrase, and confirm the rule is applied.
+4. Disable auto-correction, repeat the same phrase, and confirm the rule is no longer applied.
 
 ## Voice UI and recognition
 
-1. Switch from Fcitx5 to Fcitx5 SenseVoice using the Fcitx5 voice button.
+1. Switch from Fcitx5 to Fcitx5 Voice using the Fcitx5 voice button.
 2. Confirm the Voice IME window has the same visible height as Fcitx5 and has balanced top/bottom spacing.
 3. Tap the center microphone, speak one Chinese phrase, pause for about one second, then speak another phrase. Confirm the first phrase is inserted during the pause, recording remains active, and the second phrase is inserted after the next pause.
     While speaking, confirm the three mirrored waveform bars follow the live microphone level: louder speech produces taller peaks, silence falls back toward the minimum, and stopping recording resets the waveform.
@@ -84,7 +102,7 @@ This is a manual acceptance step because wireless ADB depends on Wi-Fi:
 1. Enable airplane mode.
 2. Disable Wi-Fi and mobile data.
 3. Open a local text field.
-4. Use Fcitx5 to open Fcitx5 SenseVoice.
+4. Use Fcitx5 to open Fcitx5 Voice.
 5. Record a Chinese phrase and confirm it is committed.
 
 The APK must also declare no `INTERNET` permission:

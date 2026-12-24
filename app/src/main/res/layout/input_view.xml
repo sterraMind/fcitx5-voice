@@ -56,7 +56,7 @@
                 android:layout_width="144dp"
                 android:layout_height="96dp">
 
-            <com.fcitx5sensevoice.VoiceWaveView
+            <org.fcitx.fcitx5.android.voice.VoiceWaveView
                     android:id="@+id/voice_wave"
                     android:layout_width="144dp"
                     android:layout_height="64dp"

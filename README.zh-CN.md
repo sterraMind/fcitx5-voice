@@ -1,4 +1,4 @@
-# Fcitx5 SenseVoice
+# Fcitx5 Voice
 
 [English](README.md) | [简体中文](README.zh-CN.md)
 
@@ -7,17 +7,17 @@
 1. 用你的 **Google 账号**加入测试邮件组：**stormrisebeta@googlegroups.com**
 2. 打开下方链接加入 Closed testing，再从 Google Play 安装
 
-[![在 Google Play 上加入测试](docs/play-store/google-play-badge-zh-cn.png)](https://play.google.com/apps/testing/com.fcitx5sensevoice)
+[![在 Google Play 上加入测试](docs/play-store/google-play-badge-zh-cn.png)](https://play.google.com/apps/testing/org.fcitx.fcitx5.android.voice)
 
 | 加入方式 | 链接 |
 |---|---|
 | **测试邮件组** | stormrisebeta@googlegroups.com |
-| **网页加入** | https://play.google.com/apps/testing/com.fcitx5sensevoice |
-| **Android 加入** | https://play.google.com/store/apps/details?id=com.fcitx5sensevoice |
+| **网页加入** | https://play.google.com/apps/testing/org.fcitx.fcitx5.android.voice |
+| **Android 加入** | https://play.google.com/store/apps/details?id=org.fcitx.fcitx5.android.voice |
 
 > 必须先加入 Google Group，再打开 Play 测试链接；仅支持 `arm64-v8a` 设备。
 
-基于 sherpa-onnx、Silero VAD 和 SenseVoice 的 Android 纯离线中文语音输入法。
+基于 sherpa-onnx、Silero VAD 和本地 ASR 模型的 Android 纯离线语音输入法。`0.2.0` 版本增加用户导入模型、自动标点和可配置自动纠错。
 
 本项目**不是 Fcitx5 插件**，也不会修改 Fcitx5 Android。它是一个独立的标准 Android `InputMethodService`；Fcitx5 通过 `android:imeSubtypeMode="voice"` 发现它，并可通过语音输入按钮切换到本输入法。
 
@@ -33,18 +33,21 @@ Fcitx5 / Android 输入法切换器
         ↓
 VoiceInputMethodService（主线程：生命周期、界面、InputConnection）
         ├── PcmAudioRecorder（独立 AudioRecord 线程）
-        └── SenseVoiceEngine（单一 ASR 执行器：Silero VAD + 离线解码）
+        ├── SherpaAsrEngine（单一 ASR 执行器：Silero VAD + 离线解码）
+        ├── PunctuationProcessor（可选 CT-Transformer 标点）
+        └── TextPostProcessor / TextNormalizer（ITN 与自动纠错）
                 ↓
-        sherpa-onnx v1.13.6 + Silero VAD + SenseVoice INT8
+        sherpa-onnx v1.13.8 + Silero VAD + 内置或导入的本地模型
                 ↓
         每个完整语音片段通过 InputConnection.commitText() 提交
 ```
 
 - 音频：16 kHz、单声道、有符号 PCM16，录音没有时长上限；无语音片段时的回退识别只使用最近 30 秒音频。
-- 识别：每 512 个采样点计算一次 Silero VAD 概率，由本地端点状态机切分语音，再对每个完整片段执行非流式 SenseVoice 解码。这是按停顿分段提交，不是模型级逐字流式结果。
+- 识别：每 512 个采样点计算一次 Silero VAD 概率，由本地端点状态机切分语音，再对每个完整片段执行非流式解码。这是按停顿分段提交，不是模型级逐字流式结果。识别引擎支持 `SENSE_VOICE`、`PARAFORMER`、`WHISPER`、`FUNASR_NANO` 和 `QWEN3_ASR` 模型族。
+- 后处理：启用标点时使用内置 CT-Transformer 模型预测标点；ITN 与用户自定义替换规则由文本后处理器应用。
 - ABI：仅 `arm64-v8a`。
 - Android：`minSdk 28`，`targetSdk 36`。
-- 网络：APK 不申请 `android.permission.INTERNET` 权限。
+- 网络：APK 不申请 `android.permission.INTERNET` 权限；模型需另行下载，再从本地 ZIP 导入。
 
 生命周期和资源管理详见 [docs/architecture.md](docs/architecture.md)。
 
@@ -75,7 +78,7 @@ VoiceInputMethodService（主线程：生命周期、界面、InputConnection）
 
 ## 准备固定版本的本地 ASR 依赖
 
-Gradle 会在构建时从 [JitPack](https://k2-fsa.github.io/sherpa/onnx/java-api/anroid-java.html) 解析 sherpa-onnx `v1.13.6`。模型和 tokens 不提交到 Git。请先阅读[第三方条款](THIRD_PARTY_NOTICES.md)，再准备固定版本的模型文件：
+Gradle 会在构建时从 [JitPack](https://k2-fsa.github.io/sherpa/onnx/java-api/anroid-java.html) 解析 sherpa-onnx `v1.13.8`。模型和 tokens 不提交到 Git。请先阅读[第三方条款](THIRD_PARTY_NOTICES.md)，再准备固定版本的模型文件：
 
 ```bash
 ./scripts/prepare-local-asr.sh
@@ -90,7 +93,7 @@ Gradle 会在构建时从 [JitPack](https://k2-fsa.github.io/sherpa/onnx/java-ap
 | `tokens.txt` | `2025-09-09` | `f449eb28dc567533d7fa59be34e2abca8784f771850c78a47fb731a31429a1dc` |
 | Silero VAD | `silero_vad.onnx` | `9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6` |
 
-已于 2026-08-28 核对官方上游：[`v1.13.6`](https://github.com/k2-fsa/sherpa-onnx/releases/tag/v1.13.6) 是最新 sherpa-onnx 稳定语义版本。本应用使用 sherpa-onnx 当前日期最新的标准 CPU INT8 SenseVoice 格式归档 `2025-09-09`。其中的模型是 Apache-2.0 的 [ASLP-lab WSYue-ASR `sensevoice_small_yue`](https://huggingface.co/ASLP-lab/WSYue-ASR) 粤语微调权重，并非 FunAudioLLM 原始 SenseVoiceSmall checkpoint 的新版。由于当前使用派生权重，每次更新模型后都必须对所有开放的识别语言做真机回归测试。
+本应用固定使用 JitPack 上的 sherpa-onnx [`v1.13.8`](https://github.com/k2-fsa/sherpa-onnx/releases/tag/v1.13.8)。上游已有更新版本，升级时需要单独完成模型与真机回归测试。内置模型使用 `2025-09-09` 标准 CPU INT8 SenseVoice 格式归档，模型是 Apache-2.0 的 [ASLP-lab WSYue-ASR `sensevoice_small_yue`](https://huggingface.co/ASLP-lab/WSYue-ASR) 粤语微调权重，并非 FunAudioLLM 原始 SenseVoiceSmall checkpoint 的新版。由于当前使用派生权重，每次更新模型后都必须对所有开放的识别语言做真机回归测试。
 
 ## 构建
 
@@ -115,17 +118,20 @@ app/build/outputs/apk/debug/app-debug.apk
 
 ```bash
 adb install -r app/build/outputs/apk/debug/app-debug.apk
-adb shell ime enable com.fcitx5sensevoice/.VoiceInputMethodService
+adb shell ime enable org.fcitx.fcitx5.android.voice/.VoiceInputMethodService
 ```
 
 在启动器权限页面或系统提示中授予麦克风权限；如系统要求，再到 Android 键盘设置中启用本输入法。
 
 ## 设置
 
-从 Android 启动器打开 **Fcitx5 SenseVoice**，可以调整：
+从 Android 启动器打开 **Fcitx5 Voice**，可以调整：
 
-- 识别语言：自动、普通话、粤语、英语、日语或韩语；
+- 识别模型：内置 SenseVoice 或导入的模型，支持导入与卸载；
+- 自动标点；
 - 智能格式化（ITN），用于将口述数字等内容转换为书写形式；
+- 自动纠错与自定义 `from=>to` 替换规则；
+- 识别语言：自动、普通话、粤语、英语、日语或韩语；
 - 三级收音灵敏度；
 - 0.5、0.7、1.0 或 1.5 秒停顿结束时长；
 - 查看并申请麦克风权限。
@@ -136,7 +142,7 @@ adb shell ime enable com.fcitx5sensevoice/.VoiceInputMethodService
 
 1. 打开 Fcitx5 Android 设置。
 2. 开启**显示语音输入按钮**。
-3. 如果设置中提供首选语音输入法选项，选择 **Fcitx5 SenseVoice**。
+3. 如果设置中提供首选语音输入法选项，选择 **Fcitx5 Voice**。
 4. 打开非密码输入框，点击 Fcitx5 的语音按钮。
 
 语音面板支持：
@@ -151,6 +157,8 @@ adb shell ime enable com.fcitx5sensevoice/.VoiceInputMethodService
 
 固定版本的 SenseVoice、tokens 和 VAD 文件放在 `sensevoice_models` 这个 Play Asset Delivery 的 install-time 分包里。Debug APK 仍从该目录打包同一份文件。首次使用时，应用先复制到私有暂存目录，校验固定 SHA-256，再原子安装并设为只读。文件缺失、损坏或哈希不符时会阻止 ASR 初始化并显示错误，不会回退到网络服务。
 
+内置标点模型为 `models/punctuation/model.int8.onnx`（CT-Transformer zh-en INT8）。如需使用其他 ASR 模型，可制作包含 `manifest.json` 的本地 ZIP，在**识别模型 → 导入模型包（ZIP）**中导入。清单格式、必需文件角色、校验规则和 `scripts/package-model.py` 辅助脚本见 [docs/model-packages.md](docs/model-packages.md)。导入模型保存在应用私有存储中，加载时会再次校验；应用不在运行时下载模型。
+
 ## 离线与隐私
 
 - 不申请 `INTERNET` 权限。
@@ -162,11 +170,11 @@ adb shell ime enable com.fcitx5sensevoice/.VoiceInputMethodService
 
 ## 已知限制
 
-- 开发 APK 内置约 228 MiB INT8 模型，因此体积较大。
-- 默认自动识别语言；设置中可选择自动识别或明确指定五种语言，但识别质量取决于当前粤语微调权重。
+- 开发 APK 内置约 228 MiB INT8 模型和标点模型，因此体积较大。
+- 默认自动识别语言；设置中可选择自动识别或明确指定五种语言，但识别质量取决于所选模型。
 - SenseVoice 本身仍是离线整段模型：没有逐字 partial result 或 composing text；只有 VAD 检测到语音端点后才分段提交。
 - VAD 最短语音约 256 ms、预留音频约 224 ms、单段最长 15 秒仍固定；收音灵敏度和停顿结束时长可配置。若 VAD 未输出任何片段，手动停止时会对完整录音执行一次回退解码，避免已录语音丢失。
-- 没有 QNN/NPU 或自定义词典。
+- 导入模型使用 CPU 单线程与贪心解码，尚未实现 NPU 加速与 ASR 热词偏置；自动纠错基于可配置规则，不是大模型改写。
 - 只打包 `arm64-v8a`。
 - 公开二进制发布仍需通过法律、签名、包检查和真机手工测试门禁。
 
@@ -182,9 +190,11 @@ adb shell ime enable com.fcitx5sensevoice/.VoiceInputMethodService
 
 上传 `app/build/outputs/bundle/release/app-release.aab`。真机验收清单见 [`docs/manual-test.md`](docs/manual-test.md)。Alpha 测试链接见文首 **Closed testing（Alpha）**。
 
-## 许可证
+## 许可证与上游归属
 
-原创源码和文档使用 [Apache License 2.0](LICENSE)，Copyright 2026 stormrise。第三方运行时和模型不会被重新许可，详见 [`NOTICE`](NOTICE) 与 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)。
+Fcitx5 Voice 是 [**Fcitx5 SenseVoice**](https://github.com/stormrise/fcitx5-sensevoice)（Copyright 2026 stormrise，Apache-2.0 许可）的派生分支，新增了自定义模型导入、标点恢复和用户纠错规则，并将应用包名改为 `org.fcitx.fcitx5.android.voice`。
+
+原创源码和文档使用 [Apache License 2.0](LICENSE)，Copyright 2026 stormrise。原有的版权声明、[`NOTICE`](NOTICE)，以及 `sherpa-onnx`、ONNX Runtime、Silero VAD 和内置语音模型的第三方归属声明全部保留。第三方运行时和模型不会被重新许可，详见 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)。
 
 启动器图标使用原创矢量图。产品名称与标志属于各自所有者；Apache-2.0 不授予商标权。
 
@@ -194,3 +204,5 @@ adb shell ime enable com.fcitx5sensevoice/.VoiceInputMethodService
 - [隐私政策](PRIVACY.md)
 - [安全问题报告](SECURITY.md)
 - [发布检查清单](docs/release-checklist.md)
+- [版本记录](CHANGELOG.md)
+- [模型包格式](docs/model-packages.md)

@@ -25,7 +25,9 @@ tap/hold microphone
   → tested Kotlin endpoint state machine
   → speech endpoint after configured silence (about 700 ms by default, or stop + flush)
   → one OfflineStream per completed speech segment
-  → SenseVoice OfflineRecognizer.decode()
+  → SherpaAsrEngine.decode() (SenseVoice, Paraformer, Whisper, FunASR Nano, or Qwen3-ASR)
+  → optional PunctuationProcessor (CT-Transformer)
+  → TextPostProcessor / TextNormalizer (ITN and auto-correction rules)
   → commit non-empty segment and continue recording
 ```
 
@@ -49,7 +51,11 @@ Otherwise the result is discarded and a reason is logged without logging the tra
 
 The first initialization copies the bundled SenseVoice model, tokens, and Silero VAD model into an app-private staging directory, verifies fixed SHA-256 values, renames the staging directory atomically, and marks the installed files read-only. Later initializations verify all files before use. Corrupt, missing, or unverified files cannot reach sherpa-onnx.
 
-Recognition language, inverse text normalization, VAD threshold preset, and endpoint silence are stored in app-private `SharedPreferences`. `onStartInputView()` compares the stored settings with the loaded engine configuration. A change queues a replacement recognizer on the single ASR executor; an initialization generation prevents an older, slower initialization from replacing a newer configuration. The previous native engine is released only after its replacement is ready.
+Users can import additional local model ZIP packages from Settings. `ModelManager` validates `manifest.json` (model family, required file roles, relative paths, license, source URL, and optional SHA-256 values), copies the archive into app-private storage with a size limit, verifies checksums, and records the imported model in the catalog. Imported model checksums are verified again on every load. A custom model id that conflicts with a bundled model is rejected. The app never downloads models at runtime.
+
+`PunctuationProcessor` loads the bundled CT-Transformer punctuation model and runs only when the user enables punctuation. `TextPostProcessor` applies inverse text normalization and auto-correction; `TextNormalizer` handles user-defined `from=>to` rules, spacing, punctuation cleanup, and duplicate punctuation.
+
+Recognition language, selected model, punctuation, auto-correction rules, inverse text normalization, VAD threshold preset, and endpoint silence are stored in app-private `SharedPreferences`. `onStartInputView()` compares the stored settings with the loaded engine configuration. A change queues a replacement recognizer on the single ASR executor; an initialization generation prevents an older, slower initialization from replacing a newer configuration. The previous native engine is released only after its replacement is ready.
 
 ## Offline and privacy properties
 

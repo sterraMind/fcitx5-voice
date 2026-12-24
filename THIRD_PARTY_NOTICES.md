@@ -2,17 +2,19 @@
 
 The Apache License 2.0 in [`LICENSE`](LICENSE) covers this repository's original source and documentation. It does **not** relicense third-party runtimes, models, model weights, names, or marks.
 
-The model files below are downloaded by `scripts/prepare-local-asr.sh` into ignored paths. The sherpa-onnx Android AAR is resolved by Gradle from JitPack (`com.github.k2-fsa.sherpa-onnx:sherpa-onnx:v1.13.6`), which republishes the official GitHub release AAR. These binaries are not part of the Git source distribution.
+The model files below are downloaded by `scripts/prepare-local-asr.sh` into ignored paths. The sherpa-onnx Android AAR is resolved by Gradle from JitPack (`com.github.k2-fsa.sherpa-onnx:sherpa-onnx:v1.13.8`), which republishes the official GitHub release AAR. These binaries are not part of the Git source distribution.
 
 ## Dependency summary
 
 | Component | Pinned artifact | License | Notes |
 |---|---|---|---|
-| [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx/tree/v1.13.6) | Android AAR `v1.13.6` | Apache-2.0 | The upstream AAR does not contain a `LICENSE` or `NOTICE` entry. Preserve the Apache-2.0 license when redistributing it. |
+| [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx/tree/v1.13.8) | Android AAR `v1.13.8` | Apache-2.0 | The upstream AAR does not contain a `LICENSE` or `NOTICE` entry. Preserve the Apache-2.0 license when redistributing it. |
 | [ONNX Runtime](https://github.com/microsoft/onnxruntime/tree/v1.27.1) | `1.27.1`, inside the sherpa-onnx AAR | MIT | The version is fixed by sherpa-onnx's tagged Android build and is also present in the native binary. Binary redistribution must include ONNX Runtime's `LICENSE` and its exact [`ThirdPartyNotices.txt`](https://github.com/microsoft/onnxruntime/blob/v1.27.1/ThirdPartyNotices.txt). |
 | [Silero VAD](https://github.com/snakers4/silero-vad) | `silero_vad.onnx` | MIT | Copyright © 2020-present Silero Team. |
 | [SenseVoice source](https://github.com/FunAudioLLM/SenseVoice) | Upstream source only | MIT | Copyright © 2025 FunASR. The source-code license does not determine the model-weight license. |
 | SenseVoice-derived WSYue model weights and tokens | sherpa-onnx conversion dated `2025-09-09` | Apache-2.0 on the source model card | Converted from `ASLP-lab/WSYue-ASR/sensevoice_small_yue`. The sherpa archive itself contains no license file, so preserve the source and model attribution when redistributing it. |
+| Punctuation model | CT-Transformer zh-en vocab272727 INT8, `2024-04-12` | Apache-2.0 on the source model card | Converted from `iic/punc_ct-transformer_zh-cn-common-vocab272727-pytorch` and distributed in the sherpa-onnx punctuation-models release. |
+| User-imported models | User-provided ZIP | Model-specific | The app stores the manifest's `license` and `sourceUrl` with each imported model. Users and distributors are responsible for complying with the imported model's license. |
 
 Exact model URLs and SHA-256 values are recorded in the preparation script and in [`README.md`](README.md).
 
@@ -33,6 +35,16 @@ Consequently:
 - before publishing any APK, confirm that the exact converted artifact may be redistributed, capture the applicable license version, and include all required attribution in both the APK and release materials.
 
 See [`docs/release-checklist.md`](docs/release-checklist.md). This is an engineering compliance boundary, not legal advice.
+
+## Punctuation model
+
+The bundled punctuation model is:
+
+```text
+sherpa-onnx-punct-ct-transformer-zh-en-vocab272727-2024-04-12-int8.tar.bz2
+```
+
+Its source model card is `iic/punc_ct-transformer_zh-cn-common-vocab272727-pytorch`, marked Apache-2.0. The converted artifact is distributed by the sherpa-onnx punctuation-models release. The exact SHA-256 and attribution are recorded in `app/src/main/assets/legal/model_attribution.txt` and `docs/model-packages.md`.
 
 ## MIT license — ONNX Runtime
 

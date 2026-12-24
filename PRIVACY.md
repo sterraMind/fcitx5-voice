@@ -20,5 +20,5 @@ Changes that add networking, persistent audio/transcript storage, telemetry, or 
 
 ## Contact
 
-- Project home: https://github.com/stormrise/fcitx5-sensevoice
-- Security issues: https://github.com/stormrise/fcitx5-sensevoice/security/advisories/new
+- Project home: https://github.com/sterraMind/fcitx5-voice
+- Security issues: https://github.com/sterraMind/fcitx5-voice/security/advisories/new

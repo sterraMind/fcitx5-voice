@@ -31,8 +31,8 @@ Testers must join the Google Group before the Play links work on device.
 | Default language | Chinese (Simplified) |
 | Category | Tools or Productivity |
 | Contact | Configure in Play Console (not stored in this repository) |
-| Website | https://github.com/stormrise/fcitx5-sensevoice |
-| Privacy policy URL | https://github.com/stormrise/fcitx5-sensevoice/blob/main/PRIVACY.md |
+| Website | https://github.com/sterraMind/fcitx5-voice |
+| Privacy policy URL | https://github.com/sterraMind/fcitx5-voice/blob/main/PRIVACY.md |
 
 ## Short description (80 chars)
 

@@ -63,7 +63,7 @@ The released upstream SenseVoiceSmall checkpoint supports speech recognition and
 | Japanese | `ja` |
 | Korean | `ko` |
 
-Upstream also exposes `auto` for language identification and `nospeech` as a control option. This five-language list describes the released base checkpoint; the current `2025-09-09` app model is a Cantonese fine-tune described below. The app defaults to automatic language identification (`auto`), and its launcher settings page can select `auto`, `zh`, `yue`, `en`, `ja`, or `ko`. The Android voice-IME subtype remains `zh_CN` for Fcitx5 discovery and does not restrict the recognizer setting.
+Upstream also exposes `auto` for language identification and `nospeech` as a control option. The app bundles the original multilingual `2024-07-17` SenseVoiceSmall checkpoint for this five-language list. The app defaults to automatic language identification (`auto`), and its launcher settings page can select `auto`, `zh`, `yue`, `en`, `ja`, or `ko`. The Android voice-IME subtype remains `zh_CN` for Fcitx5 discovery and does not restrict the recognizer setting.
 
 ## Requirements
 
@@ -88,12 +88,16 @@ The script downloads only local model inputs and verifies all hashes before copy
 
 | Artifact | Pinned version | SHA-256 |
 |---|---|---|
-| SenseVoice archive | `2025-09-09 INT8` | `7305f7905bfcf77fa0b39388a313f3da35c68d971661a65475b56fb2162c8e63` |
-| `model.int8.onnx` | `2025-09-09 INT8` | `12ca1a2ae7ecf3e0019ef2822307ee0b5cadc9196569e379b4c4026f8205276d` |
-| `tokens.txt` | `2025-09-09` | `f449eb28dc567533d7fa59be34e2abca8784f771850c78a47fb731a31429a1dc` |
+| SenseVoice archive | `2024-07-17 INT8` | `7d1efa2138a65b0b488df37f8b89e3d91a60676e416f515b952358d83dfd347e` |
+| `model.int8.onnx` | `2024-07-17 INT8` | `c71f0ce00bec95b07744e116345e33d8cbbe08cef896382cf907bf4b51a2cd51` |
+| `tokens.txt` | `2024-07-17` | `f449eb28dc567533d7fa59be34e2abca8784f771850c78a47fb731a31429a1dc` |
 | Silero VAD | `silero_vad.onnx` | `9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6` |
 
-The app pins sherpa-onnx [`v1.13.8`](https://github.com/k2-fsa/sherpa-onnx/releases/tag/v1.13.8) from JitPack. Newer sherpa-onnx releases exist; upgrading requires a separate model and device regression pass. The bundled model uses the `2025-09-09` standard CPU INT8 SenseVoice-format archive. Its model is the Apache-2.0 [ASLP-lab WSYue-ASR `sensevoice_small_yue`](https://huggingface.co/ASLP-lab/WSYue-ASR) Cantonese fine-tune, not a newer release of the original FunAudioLLM SenseVoiceSmall checkpoint. Because these are derived weights, all exposed recognition languages require device regression testing when the model is updated.
+The app pins sherpa-onnx [`v1.13.8`](https://github.com/k2-fsa/sherpa-onnx/releases/tag/v1.13.8) from JitPack. Newer sherpa-onnx releases exist; upgrading requires a separate model and device regression pass. The bundled model uses the `2024-07-17` standard CPU INT8 archive of the original [FunAudioLLM SenseVoiceSmall](https://huggingface.co/FunAudioLLM/SenseVoiceSmall) multilingual checkpoint (zh, yue, en, ja, ko), licensed under the [FunASR Model Open Source License Agreement v1.1](https://github.com/modelscope/FunASR/blob/main/MODEL_LICENSE). It replaces the earlier Cantonese fine-tune that caused uppercase-only English output.
+
+Model post-processing keeps ASR-native English casing and ITN punctuation for English (single Latin words never get a forced trailing period), runs CT-Transformer punctuation restoration on Chinese and mixed Chinese-English text (with example correction rule `time out=>timeout` for common split terms), and applies user replacement rules when automatic correction is enabled.
+
+GitHub Releases publishes a standalone release APK with models bundled inside (`-PbundleModelsInRelease=true`), so no Play asset pack or model download is needed at first launch. Default local release builds keep using the install-time asset pack unless `-PbundleModelsInRelease=true` is passed.
 
 ## Build
 

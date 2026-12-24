@@ -4,18 +4,18 @@ set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cache="$root/local-deps"
 downloads="$cache/downloads"
-extract="$cache/sensevoice-2025-09-09"
-archive="$downloads/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2025-09-09.tar.bz2"
+extract="$cache/sensevoice-2024-07-17"
+archive="$downloads/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17.tar.bz2"
 vad="$downloads/silero_vad.onnx"
-model_source="$extract/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2025-09-09"
+model_source="$extract/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17"
 model_target="$root/sensevoice_models/src/main/assets/models/sensevoice"
 legacy_app_models="$root/app/src/main/assets/models"
 
-model_url="https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2025-09-09.tar.bz2"
+model_url="https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17.tar.bz2"
 vad_url="https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx"
 
-archive_sha256="7305f7905bfcf77fa0b39388a313f3da35c68d971661a65475b56fb2162c8e63"
-model_sha256="12ca1a2ae7ecf3e0019ef2822307ee0b5cadc9196569e379b4c4026f8205276d"
+archive_sha256="7d1efa2138a65b0b488df37f8b89e3d91a60676e416f515b952358d83dfd347e"
+model_sha256="c71f0ce00bec95b07744e116345e33d8cbbe08cef896382cf907bf4b51a2cd51"
 tokens_sha256="f449eb28dc567533d7fa59be34e2abca8784f771850c78a47fb731a31429a1dc"
 vad_sha256="9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6"
 

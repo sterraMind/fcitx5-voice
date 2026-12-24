@@ -18,16 +18,31 @@ internal class TextPostProcessor(
 
     fun process(text: String): String {
         if (text.isBlank()) return ""
-        var result = text
-        val activePunctuation = punctuation
-        if (activePunctuation != null) {
-            result = TextNormalizer.stripPunctuation(result)
+        val rules = correctionRules()
+        val cleaned = TextNormalizer.normalize(text, rules)
+        val unpunctuated = TextNormalizer.stripPunctuation(cleaned)
+        if (unpunctuated.isEmpty()) return ""
+
+        val containsHan = TextNormalizer.containsHan(unpunctuated)
+        if (!containsHan && !unpunctuated.any { it.isWhitespace() }) {
+            // Single Latin words are inserted into code, chats, or fields where a forced
+            // trailing sentence period is unwanted.
+            return cleaned.trimEnd('.', '。').trimEnd()
         }
-        result = TextNormalizer.normalize(result, correctionRules())
-        if (activePunctuation != null) {
-            result = TextNormalizer.normalize(activePunctuation.addPunctuation(result), correctionRules())
+
+        val activePunctuation = punctuation ?: return cleaned
+        if (!containsHan) {
+            // Keep English punctuation and casing already produced by ASR (ITN). Only fall
+            // back to CT-Transformer for long unpunctuated English, mapping Chinese marks.
+            if (TextNormalizer.hasSentencePunctuation(cleaned)) return cleaned
+            val words = unpunctuated.split(Regex("\\s+")).filter { it.isNotEmpty() }
+            if (words.size < 3) return cleaned
+            val punctuated = TextNormalizer.toEnglishPunctuation(activePunctuation.addPunctuation(unpunctuated))
+            return TextNormalizer.normalize(punctuated, rules)
         }
-        return result
+
+        val punctuated = activePunctuation.addPunctuation(unpunctuated)
+        return TextNormalizer.normalize(punctuated, rules)
     }
 
     fun release() {

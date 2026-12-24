@@ -16,7 +16,7 @@ Source publication and APK publication have different legal and operational gate
 
 Do not publish an APK or AAB until every item below is complete:
 
-- [x] Confirm redistribution terms for the exact `2025-09-09 INT8` WSYue-ASR SenseVoice-derived conversion and tokens; preserve its Apache-2.0 source-model attribution.
+- [x] Confirm redistribution terms for the exact `2024-07-17 INT8` FunAudioLLM `SenseVoiceSmall` conversion and tokens under the FunASR Model Open Source License Agreement v1.1; preserve source, author, and model-name attribution.
 - [x] Confirm the bundled CT-Transformer zh-en punctuation model's Apache-2.0 source-model attribution and SHA-256.
 - [x] Freeze and include the applicable model license, source/author attribution, and required model name in the APK and release materials.
 - [x] Include Apache-2.0, sherpa-onnx attribution, Silero's MIT license, ONNX Runtime's MIT license, and ONNX Runtime 1.27.1 `ThirdPartyNotices.txt` in a user-readable notices screen or bundled document.

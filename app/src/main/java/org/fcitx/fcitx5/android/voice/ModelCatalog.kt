@@ -78,13 +78,13 @@ internal data class CatalogModel(
 internal object BundledModels {
     val SENSE_VOICE = CatalogModel(
         id = "sensevoice-zh-en-ja-ko-yue-int8",
-        displayName = "SenseVoice zh/en/ja/ko/yue INT8",
+        displayName = "SenseVoice Small multilingual INT8 (2024-07-17)",
         kind = ModelKind.ASR,
         family = ModelFamily.SENSE_VOICE,
         languages = "zh, yue, en, ja, ko",
-        description = "Offline multilingual ASR with Silero VAD",
-        license = "Apache-2.0 (WSYue source model card)",
-        sourceUrl = "https://huggingface.co/ASLP-lab/WSYue-ASR",
+        description = "Original multilingual SenseVoice Small with mixed-language support and Silero VAD",
+        license = "FunASR Model License v1.1",
+        sourceUrl = "https://huggingface.co/FunAudioLLM/SenseVoiceSmall",
         assetDir = "models/sensevoice",
         files = mapOf(
             "model" to "model.int8.onnx",
@@ -92,7 +92,7 @@ internal object BundledModels {
             "vad" to "silero_vad.onnx",
         ),
         checksums = mapOf(
-            "model" to "12ca1a2ae7ecf3e0019ef2822307ee0b5cadc9196569e379b4c4026f8205276d",
+            "model" to "c71f0ce00bec95b07744e116345e33d8cbbe08cef896382cf907bf4b51a2cd51",
             "tokens" to "f449eb28dc567533d7fa59be34e2abca8784f771850c78a47fb731a31429a1dc",
             "vad" to "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6",
         ),

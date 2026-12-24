@@ -15,5 +15,5 @@ The app contains no analytics, advertising, telemetry, account system, cloud ASR
 The destination app, Android system services, keyboard framework, and device vendor operate under their own privacy terms. This document describes only Fcitx5 Voice itself.
 
 Contact
-- Project home: https://github.com/stormrise/fcitx5-sensevoice
-- Security issues: https://github.com/stormrise/fcitx5-sensevoice/security/advisories/new
+- Project home: https://github.com/sterraMind/fcitx5-voice
+- Security issues: https://github.com/sterraMind/fcitx5-voice/security/advisories/new

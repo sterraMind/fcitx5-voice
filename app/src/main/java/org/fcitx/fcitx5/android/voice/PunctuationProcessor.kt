@@ -5,13 +5,13 @@ import com.k2fsa.sherpa.onnx.OfflinePunctuation
 import com.k2fsa.sherpa.onnx.OfflinePunctuationConfig
 import com.k2fsa.sherpa.onnx.OfflinePunctuationModelConfig
 
-internal class PunctuationProcessor(
+internal open class PunctuationProcessor(
     private val modelPath: String,
 ) {
     private var punctuation: OfflinePunctuation? = null
 
     @Synchronized
-    fun init() {
+    open fun init() {
         if (punctuation != null) return
         Log.i(TAG, "PUNCTUATION_INIT_START")
         // sherpa-onnx requires assetManager=null when using absolute filesystem paths
@@ -30,7 +30,7 @@ internal class PunctuationProcessor(
     }
 
     @Synchronized
-    fun addPunctuation(text: String): String {
+    open fun addPunctuation(text: String): String {
         val active = punctuation ?: run {
             init()
             checkNotNull(punctuation) { "Punctuation model is not initialized" }

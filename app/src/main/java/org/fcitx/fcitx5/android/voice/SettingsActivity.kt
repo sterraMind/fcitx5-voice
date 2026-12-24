@@ -388,7 +388,7 @@ class SettingsActivity : AppCompatActivity() {
     companion object {
         const val EXTRA_REQUEST_MICROPHONE_PERMISSION = "request_microphone_permission"
         private const val TAG = "FCITX5-SENSEVOICE"
-        private const val GITHUB_REPOSITORY_URL = "https://github.com/stormrise/fcitx5-sensevoice"
+        private const val GITHUB_REPOSITORY_URL = "https://github.com/sterraMind/fcitx5-voice"
         private val VAD_THRESHOLDS = floatArrayOf(0.15f, AsrSettings.DEFAULT_VAD_THRESHOLD, 0.4f)
         private val ENDPOINT_SILENCE_SECONDS =
             floatArrayOf(0.5f, AsrSettings.DEFAULT_VAD_MIN_SILENCE_SECONDS, 1f, 1.5f)

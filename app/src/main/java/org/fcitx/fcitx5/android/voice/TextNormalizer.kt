@@ -57,6 +57,30 @@ internal object TextNormalizer {
     fun stripPunctuation(text: String): String =
         text.replace(PUNCTUATION, " ").replace(MULTIPLE_SPACES, " ").trim()
 
+    private val HAN_REGEX = Regex("\\p{IsHan}")
+    private val SENTENCE_PUNCTUATION = Regex("[，。！？,.!?]")
+    private val SPACE_BEFORE_ASCII_PUNCTUATION = Regex("[ \\t]+([,.!?;:])")
+    private val ASCII_PUNCTUATION_NO_SPACE = Regex("([,.!?])(?=[A-Za-z])")
+
+    fun containsHan(text: String): Boolean = HAN_REGEX.containsMatchIn(text)
+
+    fun hasSentencePunctuation(text: String): Boolean = SENTENCE_PUNCTUATION.containsMatchIn(text)
+
+    fun toEnglishPunctuation(text: String): String = text
+        .replace("，", ", ")
+        .replace("、", ", ")
+        .replace("。", ". ")
+        .replace("；", "; ")
+        .replace("：", ": ")
+        .replace("？", "? ")
+        .replace("！", "! ")
+        .replace(SPACE_BEFORE_ASCII_PUNCTUATION, "$1")
+        .replace(ASCII_PUNCTUATION_NO_SPACE, "$1 ")
+        .replace(MULTIPLE_SPACES, " ")
+        .trim()
+        .replace(TRAILING_COMMA, "")
+        .trim()
+
     fun applyRules(text: String, rules: List<CorrectionRule>): String =
         rules.sortedByDescending { it.from.length }.fold(text) { current, rule ->
             if (rule.from.isEmpty()) current else current.replace(rule.from, rule.to)

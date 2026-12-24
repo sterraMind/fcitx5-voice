@@ -63,7 +63,7 @@ VoiceInputMethodService（主线程：生命周期、界面、InputConnection）
 | 日语 | `ja` |
 | 韩语 | `ko` |
 
-上游还提供用于自动语言识别的 `auto`，以及控制选项 `nospeech`。上述五种语言描述的是已发布的基础 checkpoint；本应用当前使用的 `2025-09-09` 模型是下文说明的粤语微调权重。应用默认使用自动语言识别 `auto`，可在启动器设置页选择 `auto`、`zh`、`yue`、`en`、`ja` 或 `ko`。Android 语音输入法 subtype 仍为 `zh_CN`，它只用于 Fcitx5 发现输入法，不限制实际识别语言。
+上游还提供用于自动语言识别的 `auto`，以及控制选项 `nospeech`。本应用内置的是原始多语言 `2024-07-17` SenseVoiceSmall checkpoint，对应上述五种语言。应用默认使用自动语言识别 `auto`，可在启动器设置页选择 `auto`、`zh`、`yue`、`en`、`ja` 或 `ko`。Android 语音输入法 subtype 仍为 `zh_CN`，它只用于 Fcitx5 发现输入法，不限制实际识别语言。
 
 ## 环境要求
 
@@ -88,12 +88,16 @@ Gradle 会在构建时从 [JitPack](https://k2-fsa.github.io/sherpa/onnx/java-ap
 
 | 文件 | 固定版本 | SHA-256 |
 |---|---|---|
-| SenseVoice 归档 | `2025-09-09 INT8` | `7305f7905bfcf77fa0b39388a313f3da35c68d971661a65475b56fb2162c8e63` |
-| `model.int8.onnx` | `2025-09-09 INT8` | `12ca1a2ae7ecf3e0019ef2822307ee0b5cadc9196569e379b4c4026f8205276d` |
-| `tokens.txt` | `2025-09-09` | `f449eb28dc567533d7fa59be34e2abca8784f771850c78a47fb731a31429a1dc` |
+| SenseVoice 归档 | `2024-07-17 INT8` | `7d1efa2138a65b0b488df37f8b89e3d91a60676e416f515b952358d83dfd347e` |
+| `model.int8.onnx` | `2024-07-17 INT8` | `c71f0ce00bec95b07744e116345e33d8cbbe08cef896382cf907bf4b51a2cd51` |
+| `tokens.txt` | `2024-07-17` | `f449eb28dc567533d7fa59be34e2abca8784f771850c78a47fb731a31429a1dc` |
 | Silero VAD | `silero_vad.onnx` | `9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6` |
 
-本应用固定使用 JitPack 上的 sherpa-onnx [`v1.13.8`](https://github.com/k2-fsa/sherpa-onnx/releases/tag/v1.13.8)。上游已有更新版本，升级时需要单独完成模型与真机回归测试。内置模型使用 `2025-09-09` 标准 CPU INT8 SenseVoice 格式归档，模型是 Apache-2.0 的 [ASLP-lab WSYue-ASR `sensevoice_small_yue`](https://huggingface.co/ASLP-lab/WSYue-ASR) 粤语微调权重，并非 FunAudioLLM 原始 SenseVoiceSmall checkpoint 的新版。由于当前使用派生权重，每次更新模型后都必须对所有开放的识别语言做真机回归测试。
+本应用固定使用 JitPack 上的 sherpa-onnx [`v1.13.8`](https://github.com/k2-fsa/sherpa-onnx/releases/tag/v1.13.8)。上游已有更新版本，升级时需要单独完成模型与真机回归测试。内置模型使用 `2024-07-17` 标准 CPU INT8 归档，对应原始多语言 [FunAudioLLM SenseVoiceSmall](https://huggingface.co/FunAudioLLM/SenseVoiceSmall) checkpoint（中、粤、英、日、韩），许可证为 [FunASR 模型开源协议 v1.1](https://github.com/modelscope/FunASR/blob/main/MODEL_LICENSE)。它替换了此前导致英文全大写的粤语微调权重。
+
+识别后处理在英文上保留模型自带的大小写与 ITN 标点（单个英文单词不强制加句号），在中文和中英混说文本上使用 CT-Transformer 恢复标点，并在开启自动纠错时应用用户自定义替换规则（例如可添加 `time out=>timeout`）。
+
+GitHub Releases 提供模型直接打包进 APK 的独立安装包（`-PbundleModelsInRelease=true`），安装后开箱即用，不依赖 Play asset pack 或首次联网下载。默认本地 release 构建仍使用 install-time asset pack，除非显式传入 `-PbundleModelsInRelease=true`。
 
 ## 构建
 

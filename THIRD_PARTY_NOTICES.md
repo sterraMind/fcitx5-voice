@@ -2,7 +2,7 @@
 
 The Apache License 2.0 in [`LICENSE`](LICENSE) covers this repository's original source and documentation. It does **not** relicense third-party runtimes, models, model weights, names, or marks.
 
-The model files below are downloaded by `scripts/prepare-local-asr.sh` into ignored paths. The sherpa-onnx Android AAR is resolved by Gradle from JitPack (`com.github.k2-fsa.sherpa-onnx:sherpa-onnx:v1.13.8`), which republishes the official GitHub release AAR. These binaries are not part of the Git source distribution.
+The model files below are downloaded by `scripts/prepare-local-asr.sh` and `scripts/prepare-local-punctuation.sh` into ignored paths. The sherpa-onnx Android AAR is resolved by Gradle from JitPack (`com.github.k2-fsa.sherpa-onnx:sherpa-onnx:v1.13.8`), which republishes the official GitHub release AAR. These binaries are not part of the Git source distribution.
 
 ## Dependency summary
 
@@ -12,29 +12,27 @@ The model files below are downloaded by `scripts/prepare-local-asr.sh` into igno
 | [ONNX Runtime](https://github.com/microsoft/onnxruntime/tree/v1.27.1) | `1.27.1`, inside the sherpa-onnx AAR | MIT | The version is fixed by sherpa-onnx's tagged Android build and is also present in the native binary. Binary redistribution must include ONNX Runtime's `LICENSE` and its exact [`ThirdPartyNotices.txt`](https://github.com/microsoft/onnxruntime/blob/v1.27.1/ThirdPartyNotices.txt). |
 | [Silero VAD](https://github.com/snakers4/silero-vad) | `silero_vad.onnx` | MIT | Copyright © 2020-present Silero Team. |
 | [SenseVoice source](https://github.com/FunAudioLLM/SenseVoice) | Upstream source only | MIT | Copyright © 2025 FunASR. The source-code license does not determine the model-weight license. |
-| SenseVoice-derived WSYue model weights and tokens | sherpa-onnx conversion dated `2025-09-09` | Apache-2.0 on the source model card | Converted from `ASLP-lab/WSYue-ASR/sensevoice_small_yue`. The sherpa archive itself contains no license file, so preserve the source and model attribution when redistributing it. |
+| [SenseVoiceSmall weights and tokens](https://huggingface.co/FunAudioLLM/SenseVoiceSmall) | sherpa-onnx conversion dated `2024-07-17` | FunASR Model Open Source License Agreement v1.1 | Original multilingual checkpoint by FunAudioLLM / Alibaba Group. License sections 2.1-2.2 allow free use, copying, modification, and sharing with attribution and model-name retention. |
 | Punctuation model | CT-Transformer zh-en vocab272727 INT8, `2024-04-12` | Apache-2.0 on the source model card | Converted from `iic/punc_ct-transformer_zh-cn-common-vocab272727-pytorch` and distributed in the sherpa-onnx punctuation-models release. |
 | User-imported models | User-provided ZIP | Model-specific | The app stores the manifest's `license` and `sourceUrl` with each imported model. Users and distributors are responsible for complying with the imported model's license. |
 
 Exact model URLs and SHA-256 values are recorded in the preparation script and in [`README.md`](README.md).
 
-## SenseVoice-derived WSYue model weights
+## SenseVoiceSmall model weights
 
-The local development build uses:
+The bundled model is the original multilingual FunAudioLLM SenseVoiceSmall checkpoint converted by sherpa-onnx:
 
 ```text
-sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2025-09-09.tar.bz2
+sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17.tar.bz2
+SHA-256: 7d1efa2138a65b0b488df37f8b89e3d91a60676e416f515b952358d83dfd347e
 ```
 
-The archive's bundled README identifies its source as [`ASLP-lab/WSYue-ASR/sensevoice_small_yue`](https://huggingface.co/ASLP-lab/WSYue-ASR), a Cantonese fine-tune of the SenseVoice architecture. The source model card is marked Apache-2.0. This is not a newer release of the original FunAudioLLM SenseVoiceSmall checkpoint, whose weights have separate FunASR model terms. The sherpa conversion archive contains no license file, so the exact source-model attribution and applicable Apache-2.0 text must accompany any redistributed binary.
+- Source model card: <https://huggingface.co/FunAudioLLM/SenseVoiceSmall>
+- Author: FunAudioLLM / Alibaba Group (<https://github.com/FunAudioLLM/SenseVoice>)
+- Model name retained: `SenseVoiceSmall`
+- License: [FunASR Model Open Source License Agreement v1.1](https://github.com/modelscope/FunASR/blob/main/MODEL_LICENSE)
 
-Consequently:
-
-- the model, tokens, and generated APKs are intentionally ignored by Git;
-- source publication does not grant rights to redistribute those model files;
-- before publishing any APK, confirm that the exact converted artifact may be redistributed, capture the applicable license version, and include all required attribution in both the APK and release materials.
-
-See [`docs/release-checklist.md`](docs/release-checklist.md). This is an engineering compliance boundary, not legal advice.
+Under sections 2.1 and 2.2 of that agreement, users may freely use, copy, modify, and share the model weights provided they attribute the source and author and retain the model name (`SenseVoiceSmall`). Section 3 is a liability disclaimer. The full bilingual license text is bundled in `app/src/main/assets/legal/third_party_notices.txt` and inside the app. Model files remain ignored by Git and are downloaded by the preparation script into builds.
 
 ## Punctuation model
 

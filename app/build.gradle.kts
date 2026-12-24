@@ -2,6 +2,10 @@ import java.util.Properties
 
 // Optional override for environments where AAPT2 cannot use the default build directory.
 // Pass -PvoiceBuildRoot=<path> or set VOICE_BUILD_ROOT to redirect this module's build output.
+// Set -PbundleModelsInRelease=true (or BUNDLE_MODELS_IN_RELEASE=true) to bundle model
+// assets inside the release APK instead of using a Play install-time asset pack.
+val bundleModelsInRelease = providers.gradleProperty("bundleModelsInRelease").orNull?.toBoolean()
+    ?: (System.getenv("BUNDLE_MODELS_IN_RELEASE") == "true")
 val voiceBuildRoot = providers.gradleProperty("voiceBuildRoot").orNull
     ?: System.getenv("VOICE_BUILD_ROOT")
 if (!voiceBuildRoot.isNullOrBlank()) {
@@ -26,8 +30,8 @@ android {
         applicationId = "org.fcitx.fcitx5.android.voice"
         minSdk = 28
         targetSdk = 36
-        versionCode = 9
-        versionName = "0.2.0"
+        versionCode = 10
+        versionName = "0.3.0"
 
         ndk {
             abiFilters += "arm64-v8a"
@@ -37,7 +41,13 @@ android {
     sourceSets.named("debug") {
         assets.directories.add(rootProject.file("sensevoice_models/src/main/assets").path)
     }
-    assetPacks += listOf(":sensevoice_models")
+    if (bundleModelsInRelease) {
+        sourceSets.named("release") {
+            assets.directories.add(rootProject.file("sensevoice_models/src/main/assets").path)
+        }
+    } else {
+        assetPacks += listOf(":sensevoice_models")
+    }
 
     signingConfigs {
         if (keystorePropertiesFile.exists()) {

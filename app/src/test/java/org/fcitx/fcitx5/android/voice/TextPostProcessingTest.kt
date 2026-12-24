@@ -104,4 +104,62 @@ class TextPostProcessingTest {
         assertEquals(listOf(CorrectionRule("foo", "bar"), CorrectionRule("baz", "qux")), settings.correctionRules)
         assertTrue(settings.useAutoCorrection)
     }
+
+
+    private class FakePunctuation(
+        private val transform: (String) -> String,
+    ) : PunctuationProcessor("") {
+        var calls = 0
+        override fun addPunctuation(text: String): String {
+            calls++
+            return transform(text)
+        }
+    }
+
+    @Test
+    fun singleEnglishWordDoesNotGetForcedPeriod() {
+        val fake = FakePunctuation { "$it。" }
+        val processor = TextPostProcessor(fake, AsrSettings())
+        assertEquals("Hello", processor.process("Hello."))
+        assertEquals("Python", processor.process("Python."))
+        assertEquals(0, fake.calls)
+    }
+
+    @Test
+    fun englishSentenceKeepsAsrPunctuationAndCasing() {
+        val fake = FakePunctuation { "$it。" }
+        val processor = TextPostProcessor(fake, AsrSettings())
+        val sentence = "The tribal chieftain called for the boy and presented him with 50 pieces of code."
+        assertEquals(sentence, processor.process(sentence))
+        assertEquals(0, fake.calls)
+    }
+
+    @Test
+    fun longUnpunctuatedEnglishUsesEnglishPunctuationMarks() {
+        val fake = FakePunctuation { "hello world，this is a test。" }
+        val processor = TextPostProcessor(fake, AsrSettings())
+        assertEquals("hello world, this is a test.", processor.process("hello world this is a test"))
+        assertEquals(1, fake.calls)
+        assertEquals("hello, world.", TextNormalizer.toEnglishPunctuation("hello，world。"))
+    }
+
+    @Test
+    fun chineseAndMixedSpeechUsePunctuationModelAndSpacing() {
+        val fake = FakePunctuation { "帮我把这个python函数改成异步的，顺便检查一下API的timeout设置。" }
+        val processor = TextPostProcessor(fake, AsrSettings())
+        assertEquals(
+            "帮我把这个 python 函数改成异步的，顺便检查一下 API 的 timeout 设置。",
+            processor.process("帮我把这个python函数改成异步的，顺便检查一下API的time out设置。"),
+        )
+        assertEquals(1, fake.calls)
+    }
+
+    @Test
+    fun customAutoCorrectionRuleAppliesWhenEnabled() {
+        val settings = AsrSettings(correctionRules = listOf(CorrectionRule("time out", "timeout")))
+        val fake = FakePunctuation { it }
+        val processor = TextPostProcessor(fake, settings)
+        assertEquals("检查一下 timeout 设置", TextNormalizer.normalize("检查一下 time out 设置", settings.correctionRules))
+        assertTrue(settings.useAutoCorrection)
+    }
 }

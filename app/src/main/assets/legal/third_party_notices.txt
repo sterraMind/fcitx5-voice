@@ -14,8 +14,10 @@ Dependency summary
 - SenseVoice source code (upstream only): MIT
   Copyright (c) 2025 FunASR
   https://github.com/FunAudioLLM/SenseVoice
-- SenseVoice-derived WSYue model weights and tokens (2025-09-09 INT8 conversion): Apache-2.0 on the source model card
-  Converted from ASLP-lab/WSYue-ASR/sensevoice_small_yue
+- SenseVoiceSmall multilingual model weights and tokens (2024-07-17 INT8 conversion): FunASR Model Open Source License Agreement v1.1
+  Author: FunAudioLLM / Alibaba Group. Model name: SenseVoiceSmall.
+  Source: https://huggingface.co/FunAudioLLM/SenseVoiceSmall
+  Full license text is included below and is also available at https://github.com/modelscope/FunASR/blob/main/MODEL_LICENSE
 - sherpa-onnx punctuation model, CT-Transformer zh-en vocab272727 INT8 (2024-04-12): Apache-2.0 on the source model card
   Converted from iic/punc_ct-transformer_zh-cn-common-vocab272727-pytorch
   https://github.com/k2-fsa/sherpa-onnx/releases/tag/punctuation-models

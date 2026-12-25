@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.1 (versionCode 12) — 2026-12-25
+
+### Fixed
+
+- Model downloads now run under a `dataSync` foreground service, so they keep going while the screen is off or the app is in the background. On MIUI 14 the download thread used to lose network access about six minutes after screen-off (`standby-deny` firewall rule) and retries failed with `Unable to resolve host`.
+- Cancelling a download now takes a single tap: the job is removed and its connection closed immediately, the card returns to "Download and install" right away, and the foreground notification is dismissed.
+- Transient download failures (DNS, refused or reset connections, read timeouts, TLS handshake, HTTP 5xx) are retried up to three times with increasing delay instead of failing the whole download on the first mirror.
+- Files that already finished downloading are no longer re-downloaded when a multi-file model is retried; partial `.part` files resume with HTTP Range.
+- Storage is checked before a download starts (model size plus 64 MiB); the user is told how much space is needed and how much is free instead of failing mid-way.
+- Download and delete confirmation dialogs now use Material 3 (`MaterialAlertDialogBuilder`) with rounded corners and themed buttons.
+
 ## 0.4.0 (versionCode 11) — 2026-12-25
 
 ### Added

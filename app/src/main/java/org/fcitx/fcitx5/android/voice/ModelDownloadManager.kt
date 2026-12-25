@@ -8,9 +8,16 @@ import android.util.Log
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.io.InterruptedIOException
+import java.net.ConnectException
 import java.net.HttpURLConnection
+import java.net.SocketException
+import java.net.SocketTimeoutException
 import java.net.URL
+import java.net.UnknownHostException
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
+import javax.net.ssl.SSLException
 
 /**
  * Downloads market models with resume support and installs them the same way
@@ -35,14 +42,34 @@ internal object ModelDownloadManager {
     private const val STATUS_COMPLETED = "completed"
     private const val STATUS_FAILED = "failed"
 
-    private class DownloadJob(@Volatile var cancelled: Boolean = false)
+    /** Whole-file retries for transient network errors (DNS blips, resets, 5xx). */
+    private const val MAX_ATTEMPTS = 3
+    private const val RETRY_BACKOFF_MS = 3_000L
+    private const val STORAGE_MARGIN_BYTES = 64L * 1024 * 1024
+
+    /** A non-2xx HTTP response; 5xx responses are worth retrying, 4xx are not. */
+    internal class HttpException(val code: Int, message: String) : IOException(message)
+
+    private class DownloadJob(@Volatile var cancelled: Boolean = false) {
+        /** The in-flight connection, disconnected immediately on cancel so a blocked read ends. */
+        @Volatile
+        var connection: HttpURLConnection? = null
+    }
 
     private val jobs = ConcurrentHashMap<String, DownloadJob>()
+    private val activeDownloadCount = AtomicInteger(0)
 
     fun isDownloading(modelId: String): Boolean = jobs.containsKey(modelId)
 
+    /**
+     * Stops a download immediately: the job leaves the job table so [isDownloading] (and the
+     * market UI) reflect the cancel on the very next render, and the open connection is dropped
+     * so a thread blocked in connect/read wakes up instead of waiting for its timeout.
+     */
     fun cancel(modelId: String) {
-        jobs[modelId]?.cancelled = true
+        val job = jobs.remove(modelId) ?: return
+        job.cancelled = true
+        job.connection?.disconnect()
     }
 
     /**
@@ -56,8 +83,17 @@ internal object ModelDownloadManager {
         val job = DownloadJob()
         jobs[model.id] = job
         val totalBytes = model.files.sumOf { it.sizeBytes.coerceAtLeast(0L) }
+        activeDownloadCount.incrementAndGet()
+        runCatching { ModelDownloadService.start(appContext, model.displayName) }.onFailure {
+            // The download does not depend on the service; log and continue without it.
+            Log.w(TAG, "MODEL_DOWNLOAD_SERVICE_START_FAILED", it)
+        }
         Thread({ runDownload(appContext, model, job, totalBytes, onProgress) }, "model-download-${model.id}").start()
     }
+
+    /** Bytes a download needs, including a margin for the manifest and filesystem overhead. */
+    fun requiredSpaceBytes(model: MarketModel): Long =
+        model.files.sumOf { it.sizeBytes.coerceAtLeast(0L) } + STORAGE_MARGIN_BYTES
 
     /** True when the model directory holds files and its custom manifest exists. */
     fun isInstalled(context: Context, modelId: String): Boolean {
@@ -146,13 +182,16 @@ internal object ModelDownloadManager {
             }
         } finally {
             jobs.remove(model.id, job)
+            if (activeDownloadCount.decrementAndGet() <= 0) {
+                runCatching { ModelDownloadService.stop(appContext) }
+            }
         }
     }
 
     /**
-     * Downloads one file, trying every mirror in [MarketFile.urls] until the SHA-256 matches.
-     * A `.part` file keeps partial progress; retries resume it with a Range request when the
-     * server supports it, and a checksum mismatch deletes it so the next mirror starts fresh.
+     * Downloads one file with whole-file retries for transient network errors. A `.part` file
+     * keeps partial progress; retries resume it with a Range request when the server supports
+     it, and a checksum mismatch deletes it so the next mirror starts fresh.
      */
     private fun downloadFile(
         file: MarketFile,
@@ -160,15 +199,45 @@ internal object ModelDownloadManager {
         job: DownloadJob,
         onBytes: (Long) -> Unit,
     ) {
+        val expected = file.sha256.lowercase()
+        if (target.isFile && target.length() > 0 && ModelChecksum.sha256(target) == expected) {
+            return // Already on disk and intact; a retry tap must not re-download it.
+        }
         val part = File(target.parentFile, "${target.name}.part")
+        var attempt = 0
+        while (true) {
+            attempt++
+            try {
+                downloadOnce(file, part, target, job, onBytes)
+                return
+            } catch (error: Exception) {
+                if (job.cancelled) return
+                if (!isTransientDownloadError(error) || attempt >= MAX_ATTEMPTS) throw error
+                Log.i(TAG, "MODEL_DOWNLOAD_RETRY attempt=$attempt file=${file.relativePath} error=${error.message}")
+                try {
+                    Thread.sleep(RETRY_BACKOFF_MS * attempt)
+                } catch (_: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    return
+                }
+            }
+        }
+    }
+
+    private fun downloadOnce(
+        file: MarketFile,
+        part: File,
+        target: File,
+        job: DownloadJob,
+        onBytes: (Long) -> Unit,
+    ) {
         var lastError: Exception? = null
         for (url in file.urls) {
             if (job.cancelled) return
             try {
                 streamToFile(url, part, job, onBytes)
-                val expected = file.sha256.lowercase()
                 val actual = ModelChecksum.sha256(part)
-                if (actual == null || actual != expected) {
+                if (actual == null || actual != file.sha256.lowercase()) {
                     part.delete()
                     throw IOException("Checksum mismatch for ${file.relativePath}")
                 }
@@ -185,6 +254,23 @@ internal object ModelDownloadManager {
         throw lastError ?: IOException("No download URL for ${file.relativePath}")
     }
 
+    /**
+     * True for failures that a short wait can fix: DNS hiccups, refused or reset connections,
+     * read timeouts, TLS handshakes and server-side 5xx responses. Checksum mismatches and 4xx
+     * responses are not transient, so they are not retried here.
+     */
+    internal fun isTransientDownloadError(error: Throwable): Boolean = when (error) {
+        is UnknownHostException,
+        is ConnectException,
+        is SocketTimeoutException,
+        is SocketException,
+        is InterruptedIOException,
+        is SSLException,
+        -> true
+        is HttpException -> error.code in 500..599
+        else -> false
+    }
+
     private fun streamToFile(url: String, part: File, job: DownloadJob, onBytes: (Long) -> Unit) {
         val existing = if (part.isFile) part.length() else 0L
         val connection = (URL(url).openConnection() as HttpURLConnection).apply {
@@ -195,6 +281,7 @@ internal object ModelDownloadManager {
             setRequestProperty("User-Agent", USER_AGENT)
             if (existing > 0) setRequestProperty("Range", "bytes=$existing-")
         }
+        job.connection = connection
         try {
             val responseCode = connection.responseCode
             val resuming = existing > 0 && (
@@ -202,7 +289,7 @@ internal object ModelDownloadManager {
                     responseCode == HTTP_REQUESTED_RANGE_NOT_SATISFIABLE
                 )
             if (!resuming && responseCode !in 200..299) {
-                throw IOException("HTTP $responseCode for $url")
+                throw HttpException(responseCode, "HTTP $responseCode for $url")
             }
             if (existing > 0 && !resuming) {
                 // The server ignored the Range request; restart this file from scratch.
@@ -228,6 +315,7 @@ internal object ModelDownloadManager {
                 }
             }
         } finally {
+            job.connection = null
             connection.disconnect()
         }
     }

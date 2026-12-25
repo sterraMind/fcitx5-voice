@@ -107,6 +107,9 @@
     <string name="market_verifying">Verifying…</string>
     <string name="market_cancel">Cancel</string>
     <string name="market_cancelled">Download cancelled</string>
+    <string name="market_storage_insufficient">Not enough storage: %1$s needed, %2$s free</string>
+    <string name="market_download_channel_name">Model download</string>
+    <string name="market_download_notification_title">Downloading model</string>
     <string name="market_download_failed">Download failed: %1$s</string>
     <string name="market_install_success">Installed %1$s</string>
     <string name="market_model_switched">Switched to %1$s</string>

@@ -11,7 +11,7 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
-import androidx.appcompat.app.AlertDialog
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.ContextCompat
@@ -181,7 +181,7 @@ class ModelMarketActivity : AppCompatActivity() {
     }
 
     private fun confirmDownload(model: MarketModel) {
-        AlertDialog.Builder(this)
+        MaterialAlertDialogBuilder(this)
             .setTitle(R.string.market_download_confirm_title)
             .setMessage(
                 getString(
@@ -197,6 +197,21 @@ class ModelMarketActivity : AppCompatActivity() {
     }
 
     private fun startDownload(model: MarketModel) {
+        val stat = android.os.StatFs(filesDir.absolutePath)
+        val freeBytes = stat.availableBytes
+        val requiredBytes = ModelDownloadManager.requiredSpaceBytes(model)
+        if (freeBytes < requiredBytes) {
+            Toast.makeText(
+                this,
+                getString(
+                    R.string.market_storage_insufficient,
+                    Formatter.formatFileSize(this, requiredBytes),
+                    Formatter.formatFileSize(this, freeBytes),
+                ),
+                Toast.LENGTH_LONG,
+            ).show()
+            return
+        }
         failures.remove(model.id)
         try {
             ModelDownloadManager.download(model, this) { progress -> onDownloadProgress(progress) }
@@ -222,7 +237,7 @@ class ModelMarketActivity : AppCompatActivity() {
     }
 
     private fun confirmDelete(model: MarketModel) {
-        AlertDialog.Builder(this)
+        MaterialAlertDialogBuilder(this)
             .setTitle(R.string.market_delete_title)
             .setMessage(R.string.market_delete_message)
             .setPositiveButton(R.string.market_delete) { _, _ -> deleteModel(model) }

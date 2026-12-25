@@ -107,6 +107,9 @@
     <string name="market_verifying">検証中…</string>
     <string name="market_cancel">キャンセル</string>
     <string name="market_cancelled">ダウンロードをキャンセルしました</string>
+    <string name="market_storage_insufficient">存储空间が不足しています：%1$s 必要、空き %2$s</string>
+    <string name="market_download_channel_name">モデルのダウンロード</string>
+    <string name="market_download_notification_title">モデルをダウンロード中</string>
     <string name="market_download_failed">ダウンロードに失敗しました：%1$s</string>
     <string name="market_install_success">%1$s をインストールしました</string>
     <string name="market_model_switched">%1$s に切り替えました</string>

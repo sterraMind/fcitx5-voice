@@ -107,6 +107,9 @@
     <string name="market_verifying">正在校验…</string>
     <string name="market_cancel">取消</string>
     <string name="market_cancelled">已取消下载</string>
+    <string name="market_storage_insufficient">存储空间不足：需要 %1$s，剩余 %2$s</string>
+    <string name="market_download_channel_name">模型下载</string>
+    <string name="market_download_notification_title">正在下载模型</string>
     <string name="market_download_failed">下载失败：%1$s</string>
     <string name="market_install_success">已安装 %1$s</string>
     <string name="market_model_switched">已切换到 %1$s</string>

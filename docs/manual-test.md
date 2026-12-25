@@ -67,6 +67,16 @@ Do not continue to microphone or ASR implementation if this integration check fa
 4. Remove the imported model and confirm the selector falls back to the bundled model.
 5. Try importing a ZIP with a wrong checksum and confirm the app reports an error and does not install it.
 
+### Model market download check
+
+1. Open **Model market** from Settings and confirm each card shows source, size, and license before download.
+2. Tap **Download and install** on a large model (FunASR Nano) and confirm the confirmation dialog uses the same rounded Material 3 style as the rest of the app.
+3. While downloading, tap **Cancel** once. Confirm the card returns to **Download and install** within one second, the partial `.part` file keeps its size, and the ongoing "Downloading model" notification disappears.
+4. Tap **Download and install** again. Confirm the progress continues from the previous percentage (not from 0) and files that already finished are not downloaded again.
+5. Start the download, turn the screen off, and leave the device untouched for at least 8 minutes (on MIUI/HyperOS, also test with the app's battery saver policy left at the default). Wake the device and confirm the model finished installing while the screen was off and no "Unable to resolve host" error is shown. Evidence to collect: `adb shell dumpsys activity services org.fcitx.fcitx5.android.voice` (service `isForeground=true` during the transfer) and `adb logcat -s FCITX5-SENSEVOICE` (no `MODEL_DOWNLOAD_FAILED`).
+6. Turn airplane mode on, tap **Download and install**, and confirm the card shows a download failure once (after automatic retries) and the installed models remain usable; turn airplane mode off and tap retry to resume.
+7. Fill the storage below the model size (debug environment) and confirm the download is refused with the required and free space shown, and no network request starts.
+
 ### Punctuation and auto-correction check
 
 1. Enable punctuation and auto-correction, open a text field, and dictate a short Chinese sentence with a pause.

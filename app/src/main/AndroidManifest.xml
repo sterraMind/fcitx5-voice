@@ -4,6 +4,10 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- Used strictly to download user-selected models from the model market. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Keeps a user-initiated model download alive while the screen is off (Android 14+ requires
+         the typed foreground-service permission for background transfers). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
 
     <application
         android:allowBackup="false"
@@ -59,6 +63,11 @@
                 android:name="autoStoreLocales"
                 android:value="true" />
         </service>
+
+        <service
+            android:name=".ModelDownloadService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
 
         <service
             android:name=".VoiceInputMethodService"

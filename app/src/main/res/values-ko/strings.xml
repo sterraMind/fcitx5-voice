@@ -107,6 +107,9 @@
     <string name="market_verifying">검증 중…</string>
     <string name="market_cancel">취소</string>
     <string name="market_cancelled">다운로드를 취소했습니다</string>
+    <string name="market_storage_insufficient">저장 공간이 부족합니다: 필요 %1$s, 남은 공간 %2$s</string>
+    <string name="market_download_channel_name">모델 다운로드</string>
+    <string name="market_download_notification_title">모델 다운로드 중</string>
     <string name="market_download_failed">다운로드 실패: %1$s</string>
     <string name="market_install_success">%1$s 설치됨</string>
     <string name="market_model_switched">%1$s(으)로 전환했습니다</string>

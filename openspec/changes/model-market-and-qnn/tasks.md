@@ -9,4 +9,4 @@
 - [x] 7. Update strings (en/zh/ja/ko), privacy policy, attribution, README, architecture, changelog
 - [x] 8. Run unit tests and lint, install debug APK on 测试机 B and 测试机 A
 - [x] 9. Verify on 测试机 A: keyboard UI renders in a real text field, market downloads and installs a model (`whisper-tiny-multilingual-int8`), recognition works across punctuation modes and Whisper, NPU/QNN fallback works without crash; 测试机 B verified for offline model self-test + NPU fallback + APK install (keyboard UI check on 测试机 B deferred due to ColorOS ADB IME injection restriction)
-- [ ] 10. Commit and push to remote, report results with logs and screenshots
+- [x] 10. Commit and push to remote, report results with logs and screenshots

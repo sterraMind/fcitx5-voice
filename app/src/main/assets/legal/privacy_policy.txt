@@ -1,16 +1,20 @@
 Fcitx5 Voice Privacy Policy
 
-Fcitx5 Voice performs speech recognition locally on the Android device.
+Fcitx5 Voice performs speech recognition locally on the Android device. Audio recognition does not use any cloud service.
 
 Data handled by the app
 - The app requests microphone access only while the user starts voice input.
-- Audio is held in bounded memory for VAD and recognition. The app does not save or upload recordings.
+- Audio is held in memory for VAD and on-device recognition. It is never uploaded.
 - Recognized text is sent only to the currently active Android InputConnection, which belongs to the app and field selected by the user.
-- Diagnostic logs contain operational metadata such as durations, sample counts, result lengths, and errors. They do not contain raw PCM or complete transcripts.
-- A model package imported by the user is stored in app-private storage together with its manifest metadata (license and source URL). The app does not upload or download model packages.
+- Diagnostic logs contain operational metadata such as durations, sample counts, result lengths, and errors. They do not contain raw PCM.
+- Model packages (imported ZIP files or models downloaded from the in-app model market) are stored in app-private storage together with their manifest metadata.
+- Optional debug mode (disabled by default): when enabled in Settings, Fcitx5 Voice saves the recognized transcript — and, if "Save audio in debug mode" is on, the recorded audio as WAV — to app-private storage for troubleshooting. Users can inspect, share (explicitly), or delete these debug sessions inside Settings. Debug recordings are never uploaded automatically.
+
+Network permission (INTERNET)
+The app requests Android's INTERNET permission solely so that the user can download speech recognition models they select in Settings -> Model Market. Downloads connect only to the public model hosts listed for each model (huggingface.co, hf-mirror.com, and github.com release assets). No microphone audio, recognized text, or personal data is transmitted over the network. All speech recognition runs offline on the device.
 
 Collection and sharing
-The app contains no analytics, advertising, telemetry, account system, cloud ASR, or runtime model downloader. It does not request Android's INTERNET permission. The project operator therefore does not collect or share personal data through the app.
+The app contains no analytics, advertising, telemetry, account system, or cloud ASR. The project operator therefore does not collect or share personal data through the app.
 
 The destination app, Android system services, keyboard framework, and device vendor operate under their own privacy terms. This document describes only Fcitx5 Voice itself.
 

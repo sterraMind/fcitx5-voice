@@ -1,0 +1,287 @@
+package org.fcitx.fcitx5.android.voice
+
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import android.text.format.Formatter
+import android.util.Log
+import android.view.View
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.ProgressBar
+import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/**
+ * Lists [ModelMarketCatalog.models] and installs them through [ModelDownloadManager].
+ * Cards are inflated from item_market_model.xml into a plain LinearLayout so the page
+ * does not depend on a RecyclerView.
+ */
+class ModelMarketActivity : AppCompatActivity() {
+    private lateinit var listContainer: LinearLayout
+    private lateinit var emptyView: TextView
+    private val cardViews = mutableMapOf<String, CardViews>()
+    private val failures = mutableMapOf<String, String>()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        // Process-wide default: a fresh process starts in MODE_NIGHT_UNSPECIFIED, so every activity sets it.
+        AppCompatDelegate.setDefaultNightMode(AppSettings(this).loadUiTheme().appCompatMode)
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_model_market)
+        configureEdgeToEdge(findViewById(R.id.market_scroll))
+        findViewById<View>(R.id.market_back).setOnClickListener { finish() }
+        listContainer = findViewById(R.id.market_list)
+        emptyView = findViewById(R.id.market_empty)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Re-render so installs, deletions and in-flight downloads show their current state.
+        renderList()
+    }
+
+    private fun renderList() {
+        listContainer.removeAllViews()
+        cardViews.clear()
+        val models = ModelMarketCatalog.models
+        emptyView.visibility = if (models.isEmpty()) View.VISIBLE else View.GONE
+        models.forEach { addCard(it) }
+    }
+
+    private fun addCard(model: MarketModel) {
+        val card = layoutInflater.inflate(R.layout.item_market_model, listContainer, false)
+        val nameView = card.findViewById<TextView>(R.id.market_item_name)
+        val metaView = card.findViewById<TextView>(R.id.market_item_meta)
+        val descriptionView = card.findViewById<TextView>(R.id.market_item_description)
+        val licenseView = card.findViewById<TextView>(R.id.market_item_license)
+        val noteView = card.findViewById<TextView>(R.id.market_item_note)
+        val actionsView = card.findViewById<LinearLayout>(R.id.market_item_actions)
+        val progressGroup = card.findViewById<LinearLayout>(R.id.market_item_progress)
+        val progressBar = card.findViewById<ProgressBar>(R.id.market_item_progress_bar)
+        val progressText = card.findViewById<TextView>(R.id.market_item_progress_text)
+        val actionButton = card.findViewById<Button>(R.id.market_item_action)
+        val secondaryButton = card.findViewById<Button>(R.id.market_item_secondary)
+
+        nameView.text = model.displayName
+        val metaParts = mutableListOf(familyLabel(model.family))
+        if (model.languages.isNotBlank()) metaParts.add(model.languages)
+        if (model.sizeBytes > 0) metaParts.add(Formatter.formatFileSize(this, model.sizeBytes))
+        metaParts.addAll(model.tags)
+        metaView.text = metaParts.filter { it.isNotBlank() }.joinToString(" · ")
+
+        val description =
+            if (isChineseUi() && model.descriptionZh.isNotBlank()) model.descriptionZh else model.description
+        if (description.isNotBlank()) {
+            descriptionView.text = description
+        } else {
+            descriptionView.visibility = View.GONE
+        }
+        if (model.licenseUrl.isNotBlank()) {
+            licenseView.text = getString(R.string.market_license, model.license)
+            licenseView.setOnClickListener { openUrl(model.licenseUrl) }
+        } else {
+            licenseView.visibility = View.GONE
+        }
+
+        when {
+            model.kind == ModelKind.PUNCTUATION -> {
+                noteView.text = getString(R.string.market_bundled_punctuation)
+                noteView.visibility = View.VISIBLE
+                actionsView.visibility = View.GONE
+            }
+            model.family == null -> {
+                noteView.text = getString(R.string.market_not_installable)
+                noteView.visibility = View.VISIBLE
+                actionsView.visibility = View.GONE
+            }
+            ModelDownloadManager.isInstalled(this, model.id) -> {
+                failures.remove(model.id)
+                noteView.text = getString(R.string.market_installed)
+                noteView.visibility = View.VISIBLE
+                noteView.setTextColor(ContextCompat.getColor(this, R.color.settings_status_ok))
+                actionButton.text = getString(R.string.market_use_model)
+                actionButton.setOnClickListener { switchToModel(model) }
+                secondaryButton.visibility = View.VISIBLE
+                secondaryButton.text = getString(R.string.market_delete)
+                secondaryButton.setOnClickListener { confirmDelete(model) }
+            }
+            ModelDownloadManager.isDownloading(model.id) -> {
+                progressGroup.visibility = View.VISIBLE
+                progressBar.isIndeterminate = false
+                progressBar.progress = 0
+                progressText.text = getString(R.string.market_downloading, 0)
+                actionButton.text = getString(R.string.market_cancel)
+                actionButton.setOnClickListener {
+                    ModelDownloadManager.cancel(model.id)
+                    Toast.makeText(
+                        this@ModelMarketActivity,
+                        R.string.market_cancelled,
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                    renderList()
+                }
+                secondaryButton.visibility = View.GONE
+            }
+            else -> {
+                val failure = failures[model.id]
+                if (failure != null) {
+                    noteView.text = getString(R.string.market_download_failed, failure)
+                    noteView.visibility = View.VISIBLE
+                    actionButton.text = getString(R.string.retry)
+                } else {
+                    noteView.visibility = View.GONE
+                    actionButton.text = getString(R.string.market_download_install)
+                }
+                actionButton.setOnClickListener { confirmDownload(model) }
+                secondaryButton.visibility = View.GONE
+            }
+        }
+        cardViews[model.id] = CardViews(progressGroup, progressBar, progressText)
+        listContainer.addView(card)
+    }
+
+    private fun onDownloadProgress(progress: ModelDownloadProgress) {
+        if (isFinishing || isDestroyed) return
+        val views = cardViews[progress.modelId] ?: return
+        when (progress.status) {
+            "downloading" -> {
+                views.progressGroup.visibility = View.VISIBLE
+                views.progressBar.isIndeterminate = false
+                views.progressBar.progress = progress.progressPercent
+                views.progressText.text =
+                    getString(R.string.market_downloading, progress.progressPercent)
+            }
+            "verifying" -> {
+                views.progressGroup.visibility = View.VISIBLE
+                views.progressBar.isIndeterminate = true
+                views.progressText.text = getString(R.string.market_verifying)
+            }
+            "completed" -> {
+                failures.remove(progress.modelId)
+                renderList()
+                Toast.makeText(
+                    this,
+                    getString(R.string.market_install_success, displayNameOf(progress.modelId)),
+                    Toast.LENGTH_LONG,
+                ).show()
+            }
+            "failed" -> {
+                failures[progress.modelId] = progress.errorMessage.orEmpty()
+                renderList()
+            }
+        }
+    }
+
+    private fun confirmDownload(model: MarketModel) {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.market_download_confirm_title)
+            .setMessage(
+                getString(
+                    R.string.market_download_confirm_message,
+                    model.sourceUrl,
+                    Formatter.formatFileSize(this, model.sizeBytes),
+                    model.license,
+                )
+            )
+            .setPositiveButton(android.R.string.ok) { _, _ -> startDownload(model) }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun startDownload(model: MarketModel) {
+        failures.remove(model.id)
+        try {
+            ModelDownloadManager.download(model, this) { progress -> onDownloadProgress(progress) }
+            renderList()
+        } catch (error: Throwable) {
+            Log.w(TAG, "MODEL_DOWNLOAD_START_FAILED", error)
+            Toast.makeText(
+                this,
+                getString(R.string.market_download_failed, error.message ?: error.javaClass.simpleName),
+                Toast.LENGTH_LONG,
+            ).show()
+        }
+    }
+
+    private fun switchToModel(model: MarketModel) {
+        val store = AppSettings(this)
+        store.save(store.load().copy(modelId = model.id))
+        Toast.makeText(
+            this,
+            getString(R.string.market_model_switched, model.displayName),
+            Toast.LENGTH_SHORT,
+        ).show()
+    }
+
+    private fun confirmDelete(model: MarketModel) {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.market_delete_title)
+            .setMessage(R.string.market_delete_message)
+            .setPositiveButton(R.string.market_delete) { _, _ -> deleteModel(model) }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun deleteModel(model: MarketModel) {
+        lifecycleScope.launch(Dispatchers.IO) {
+            val result = runCatching { ModelManager(this@ModelMarketActivity).uninstall(model.id) }
+            withContext(Dispatchers.Main) {
+                result.onSuccess {
+                    val store = AppSettings(this@ModelMarketActivity)
+                    val settings = store.load()
+                    if (settings.modelId == model.id) {
+                        store.save(settings.copy(modelId = BundledModels.SENSE_VOICE.id))
+                    }
+                    Toast.makeText(
+                        this@ModelMarketActivity,
+                        R.string.market_model_deleted,
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                }.onFailure {
+                    // Same policy as SettingsActivity uninstall: keep the failure in the log only.
+                    Log.w(TAG, "MODEL_DELETE_FAILED", it)
+                }
+                renderList()
+            }
+        }
+    }
+
+    private fun openUrl(url: String) {
+        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+    }
+
+    private fun displayNameOf(modelId: String): String =
+        ModelMarketCatalog.models.firstOrNull { it.id == modelId }?.displayName ?: modelId
+
+    private fun isChineseUi(): Boolean {
+        val locales = resources.configuration.locales
+        return locales != null && !locales.isEmpty && locales[0]?.language == "zh"
+    }
+
+    private fun familyLabel(family: ModelFamily?): String = when (family) {
+        ModelFamily.SENSE_VOICE -> "SenseVoice"
+        ModelFamily.PARAFORMER -> "Paraformer"
+        ModelFamily.WHISPER -> "Whisper"
+        ModelFamily.FUNASR_NANO -> "FunASR Nano"
+        ModelFamily.QWEN3_ASR -> "Qwen3-ASR"
+        null -> ""
+    }
+
+    private class CardViews(
+        val progressGroup: LinearLayout,
+        val progressBar: ProgressBar,
+        val progressText: TextView,
+    )
+
+    private companion object {
+        const val TAG = "FCITX5-SENSEVOICE"
+    }
+}

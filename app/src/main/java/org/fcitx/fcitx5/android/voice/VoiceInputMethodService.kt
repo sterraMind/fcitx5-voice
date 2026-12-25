@@ -100,11 +100,16 @@ class VoiceInputMethodService : InputMethodService() {
     }
 
     // The service's own resources are frozen at creation, so a language or theme change in Settings
-    // never reaches them. Derive the UI context from the current preferences on every call.
-    private fun uiContext(): Context = wrapUiTheme(ContextCompat.getContextForLanguage(applicationContext))
+    // never reaches them. Derive the UI context from the service context (real display metrics) and
+    // apply current preferences on every call.
+    private fun uiContext(): Context = wrapUiTheme(this)
+
+    @Volatile
+    private var debugRecorder: DebugRecorder? = null
 
     override fun onCreate() {
         super.onCreate()
+        androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(AppSettings(this).loadUiTheme().appCompatMode)
         window?.window?.configureDisplayCutout()
         Log.i(TAG, "IME_CREATED")
         initializeAsr()
@@ -180,6 +185,8 @@ class VoiceInputMethodService : InputMethodService() {
 
     override fun onDestroy() {
         destroyed = true
+        debugRecorder?.finish((System.currentTimeMillis() - recordingStartedAtMs).coerceAtLeast(0L))
+        debugRecorder = null
         recorder.release()
         asrExecutor.execute {
             asrEngine?.release()
@@ -327,12 +334,16 @@ class VoiceInputMethodService : InputMethodService() {
         recognizeWhenStopped = true
         recordingCancelled = false
         recordingStartedAtMs = System.currentTimeMillis()
+        val settings = loadedAsrSettings ?: AppSettings(this).load()
+        debugRecorder = if (settings.debugModeEnabled) DebugRecorder(applicationContext, settings) else null
         Log.i(TAG, "RECORD_START sampleRate=$SAMPLE_RATE channel=mono encoding=pcm16")
         recorder.start { samples ->
             capturedSamples += samples.size
+            debugRecorder?.appendAudio(samples)
             executeAsr {
                 try {
                     engine.acceptAudio(samples).forEach { text ->
+                        debugRecorder?.recordSegment(text, text)
                         postToMain { commitSegment(text, recognitionInputSession, generation) }
                     }
                 } catch (error: Throwable) {
@@ -360,6 +371,7 @@ class VoiceInputMethodService : InputMethodService() {
                         recognizeWhenStopped = false
                         finishRecognition()
                     } else {
+                        debugRecorder = null
                         resetAsr()
                         if (recordingCancelled) {
                             recordingCancelled = false
@@ -480,7 +492,7 @@ class VoiceInputMethodService : InputMethodService() {
             try {
                 val modelManager = ModelManager(this)
                 val resolvedModel = modelManager.resolve(settings.modelId)
-                val punctuation = if (settings.usePunctuation) {
+                val punctuation = if (settings.effectivePunctuationMode != PunctuationMode.OFF) {
                     runCatching {
                         val punctuationModel = modelManager.punctuationModel()
                         PunctuationProcessor(punctuationModel.files.getValue("model"))
@@ -488,7 +500,12 @@ class VoiceInputMethodService : InputMethodService() {
                 } else {
                     null
                 }
-                val engine = SherpaAsrEngine(resolvedModel, settings, punctuation)
+                val engine = SherpaAsrEngine(
+                    resolvedModel,
+                    settings,
+                    punctuation,
+                    this@VoiceInputMethodService.applicationInfo.nativeLibraryDir,
+                )
                 engine.init()
                 if (destroyed || generation != asrInitializationGeneration) {
                     engine.release()
@@ -533,6 +550,10 @@ class VoiceInputMethodService : InputMethodService() {
         asrExecutor.execute {
             try {
                 val results = engine.finish()
+                val recorder = debugRecorder
+                debugRecorder = null
+                results.forEach { text -> recorder?.recordSegment(text, text) }
+                recorder?.finish((System.currentTimeMillis() - recordingStartedAtMs).coerceAtLeast(0L))
                 postToMain {
                     if (generation != recordingGeneration) return@postToMain
                     results.forEach { text -> commitSegment(text, recognitionInputSession, generation) }

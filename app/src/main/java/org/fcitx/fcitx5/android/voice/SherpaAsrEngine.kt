@@ -10,14 +10,17 @@ import com.k2fsa.sherpa.onnx.OfflineRecognizer
 import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
 import com.k2fsa.sherpa.onnx.OfflineSenseVoiceModelConfig
 import com.k2fsa.sherpa.onnx.OfflineWhisperModelConfig
+import com.k2fsa.sherpa.onnx.QnnConfig
 import com.k2fsa.sherpa.onnx.SileroVadModelConfig
 import com.k2fsa.sherpa.onnx.Vad
 import com.k2fsa.sherpa.onnx.VadModelConfig
+import java.io.File
 
 internal class SherpaAsrEngine(
     private val model: ResolvedModel,
     private val settings: AsrSettings,
     punctuation: PunctuationProcessor? = null,
+    private val nativeLibraryDir: String? = null,
 ) : AsrEngine {
     private val audio = AudioBuffer(FALLBACK_BUFFER_SAMPLES)
     private val postProcessor = TextPostProcessor(punctuation, settings)
@@ -25,6 +28,11 @@ internal class SherpaAsrEngine(
     private var vad: Vad? = null
     private var segmenter: SileroVadSegmenter? = null
     private var vadSegmentCount = 0
+    private var activeQnnPlan: InferenceProvider.QnnPlan? = null
+    var lastEffectiveProvider: String = PROVIDER_CPU
+        private set
+    var lastProviderFallbackReason: String = ""
+        private set
 
     @Synchronized
     override fun init() {
@@ -46,15 +54,11 @@ internal class SherpaAsrEngine(
                 provider = "cpu",
             ),
         )
+        val provider = resolveProvider()
         try {
             newVad.acceptWaveform(FloatArray(VAD_WINDOW_SAMPLES))
             newVad.reset()
-            recognizer = OfflineRecognizer(
-                config = OfflineRecognizerConfig(
-                    modelConfig = buildModelConfig(model.files),
-                    decodingMethod = "greedy_search",
-                ),
-            )
+            recognizer = createRecognizer(provider)
             vad = newVad
             segmenter = createSegmenter(newVad)
             postProcessor.init()
@@ -67,94 +71,190 @@ internal class SherpaAsrEngine(
             TAG,
             "MODEL_INIT_SUCCESS id=${model.definition.id} language=${settings.language.code} " +
                     "itn=${settings.useInverseTextNormalization} " +
-                    "punctuation=${settings.usePunctuation} " +
+                    "punctuation=${settings.usePunctuation} provider=$provider effectiveProvider=$lastEffectiveProvider " +
                     "vadThreshold=${settings.vadThreshold} endpointSilence=${settings.vadMinSilenceSeconds}",
         )
     }
 
-    private fun buildModelConfig(files: Map<String, String>): OfflineModelConfig = when (model.definition.family) {
-        ModelFamily.SENSE_VOICE -> OfflineModelConfig(
-            senseVoice = OfflineSenseVoiceModelConfig(
-                model = files.getValue("model"),
-                language = settings.language.code,
-                useInverseTextNormalization = settings.useInverseTextNormalization,
-            ),
-            tokens = files.getValue("tokens"),
-            numThreads = 1,
-            provider = "cpu",
-        )
+    private fun buildModelConfig(files: Map<String, String>, provider: String): OfflineModelConfig =
+        when (model.definition.family) {
+            ModelFamily.SENSE_VOICE -> {
+                val senseVoice = OfflineSenseVoiceModelConfig(
+                    model = files.getValue("model"),
+                    language = settings.language.code,
+                    useInverseTextNormalization = settings.useInverseTextNormalization,
+                )
+                if (provider == PROVIDER_QNN) {
+                    senseVoice.qnnConfig = buildQnnConfig() ?: QnnConfig()
+                }
+                OfflineModelConfig(
+                    senseVoice = senseVoice,
+                    tokens = files.getValue("tokens"),
+                    numThreads = engineThreads(),
+                    provider = provider,
+                )
+            }
 
-        ModelFamily.PARAFORMER -> OfflineModelConfig(
-            paraformer = OfflineParaformerModelConfig(model = files.getValue("model")),
-            tokens = files.getValue("tokens"),
-            numThreads = 1,
-            provider = "cpu",
-        )
+            ModelFamily.PARAFORMER -> {
+                val paraformer = OfflineParaformerModelConfig(model = files.getValue("model"))
+                if (provider == PROVIDER_QNN) {
+                    paraformer.qnnConfig = buildQnnConfig() ?: QnnConfig()
+                }
+                OfflineModelConfig(
+                    paraformer = paraformer,
+                    tokens = files.getValue("tokens"),
+                    numThreads = engineThreads(),
+                    provider = provider,
+                )
+            }
 
-        ModelFamily.WHISPER -> OfflineModelConfig(
-            whisper = OfflineWhisperModelConfig(
-                encoder = files.getValue("encoder"),
-                decoder = files.getValue("decoder"),
-                language = whisperLanguage(),
-                task = "transcribe",
-                tailPaddings = 0,
-                enableTokenTimestamps = false,
-                enableSegmentTimestamps = false,
-            ),
-            tokens = files.getValue("tokens"),
-            numThreads = 1,
-            provider = "cpu",
-        )
+            ModelFamily.WHISPER -> OfflineModelConfig(
+                whisper = OfflineWhisperModelConfig(
+                    encoder = files.getValue("encoder"),
+                    decoder = files.getValue("decoder"),
+                    language = whisperLanguage(),
+                    task = "transcribe",
+                    tailPaddings = 0,
+                    enableTokenTimestamps = false,
+                    enableSegmentTimestamps = false,
+                ),
+                tokens = files.getValue("tokens"),
+                numThreads = engineThreads(),
+                provider = provider,
+            )
 
-        ModelFamily.FUNASR_NANO -> OfflineModelConfig(
-            funasrNano = OfflineFunAsrNanoModelConfig(
-                encoderAdaptor = files.getValue("encoderAdaptor"),
-                llm = files.getValue("llm"),
-                embedding = files.getValue("embedding"),
-                tokenizer = files.getValue("tokenizer"),
-                systemPrompt = "",
-                userPrompt = "",
-                maxNewTokens = 128,
-                temperature = 0f,
-                topP = 1f,
-                seed = 0,
-                language = settings.language.code,
-                itn = settings.useInverseTextNormalization,
-                hotwords = "",
-            ),
-            tokens = files.getValue("tokenizer"),
-            numThreads = 1,
-            provider = "cpu",
-        )
+            ModelFamily.FUNASR_NANO -> OfflineModelConfig(
+                funasrNano = OfflineFunAsrNanoModelConfig(
+                    encoderAdaptor = files.getValue("encoderAdaptor"),
+                    llm = files.getValue("llm"),
+                    embedding = files.getValue("embedding"),
+                    tokenizer = tokenizerDirectory(files.getValue("tokenizer")),
+                    systemPrompt = "You are a helpful assistant.",
+                    userPrompt = "语音转写：",
+                    maxNewTokens = 512,
+                    temperature = 1e-6f,
+                    topP = 0.8f,
+                    seed = 42,
+                    language = funAsrNanoLanguage(),
+                    itn = settings.useInverseTextNormalization,
+                    hotwords = "",
+                ),
+                tokens = "",
+                numThreads = engineThreads(),
+                provider = provider,
+            )
 
-        ModelFamily.QWEN3_ASR -> OfflineModelConfig(
-            qwen3Asr = OfflineQwen3AsrModelConfig(
-                convFrontend = files.getValue("convFrontend"),
-                encoder = files.getValue("encoder"),
-                decoder = files.getValue("decoder"),
-                tokenizer = files.getValue("tokenizer"),
-                maxTotalLen = 512,
-                maxNewTokens = 128,
-                temperature = 0f,
-                topP = 1f,
-                seed = 0,
-                hotwords = "",
-            ),
-            tokens = files.getValue("tokenizer"),
-            numThreads = 1,
-            provider = "cpu",
-        )
+            ModelFamily.QWEN3_ASR -> OfflineModelConfig(
+                qwen3Asr = OfflineQwen3AsrModelConfig(
+                    convFrontend = files.getValue("convFrontend"),
+                    encoder = files.getValue("encoder"),
+                    decoder = files.getValue("decoder"),
+                    tokenizer = tokenizerDirectory(files.getValue("tokenizer")),
+                    maxTotalLen = 512,
+                    maxNewTokens = 128,
+                    temperature = 0f,
+                    topP = 1f,
+                    seed = 0,
+                    hotwords = "",
+                ),
+                tokens = "",
+                numThreads = engineThreads(),
+                provider = provider,
+            )
 
-        null -> error("Model ${model.definition.id} has no family")
-    }
+            null -> error("Model ${model.definition.id} has no family")
+        }
 
+    /**
+     * sherpa-onnx infers the language from the audio for multilingual whisper models
+     * when the value is left empty, so AUTO maps to "" instead of "auto" (which is
+     * not a valid whisper language token).
+     */
     private fun whisperLanguage(): String = when (settings.language) {
-        RecognitionLanguage.AUTO -> "auto"
+        RecognitionLanguage.AUTO -> ""
         RecognitionLanguage.MANDARIN -> "zh"
         RecognitionLanguage.CANTONESE -> "yue"
         RecognitionLanguage.ENGLISH -> "en"
         RecognitionLanguage.JAPANESE -> "ja"
         RecognitionLanguage.KOREAN -> "ko"
+    }
+
+    /** FunASR-Nano detects the language itself when the value is left empty. */
+    private fun funAsrNanoLanguage(): String =
+        if (settings.language == RecognitionLanguage.AUTO) "" else settings.language.code
+
+    /**
+     * FunASR-Nano and Qwen3-ASR load their tokenizer from a directory (validated against
+     * vocab.json/merges.txt/tokenizer.json inside it), while the catalog may point at a
+     * file such as tokenizer.json or tokens.txt, so resolve to the containing directory.
+     */
+    private fun tokenizerDirectory(path: String): String {
+        val file = File(path)
+        return if (file.isDirectory) file.absolutePath else file.parentFile?.absolutePath ?: path
+    }
+
+    private fun engineThreads(): Int = settings.numThreads.coerceIn(1, 4)
+
+    /**
+     * Delegates provider safety to [InferenceProvider]: QNN is only used when a verified
+     * context binary AND QNN shared libraries exist on disk (sherpa-onnx calls _Exit(-1)
+     * natively when QNN libraries or context binaries are missing or incompatible, which
+     * no JVM try/catch can intercept). Everything else falls back to CPU with a logged reason.
+     */
+    private fun resolveProvider(): String {
+        val decision = InferenceProvider.resolve(
+            requestedProvider = settings.provider,
+            family = model.definition.family,
+            files = model.files,
+            nativeLibraryDir = nativeLibraryDir,
+        )
+        lastProviderFallbackReason = decision.reason
+        activeQnnPlan = decision.qnn
+        if (decision.usedFallback) {
+            Log.w(
+                TAG,
+                "MODEL_PROVIDER_FALLBACK id=${model.definition.id} requested=${decision.requestedProvider} " +
+                        "effective=${decision.provider} reason=${decision.reason}",
+            )
+        } else {
+            Log.i(
+                TAG,
+                "MODEL_PROVIDER_DECISION id=${model.definition.id} requested=${decision.requestedProvider} effective=${decision.provider}",
+            )
+        }
+        return decision.provider
+    }
+
+    /**
+     * Recreates the recognizer on pure CPU when a QNN/NNAPI init throws, so devices
+     * without a usable NPU delegate still get working recognition.
+     */
+    private fun createRecognizer(provider: String): OfflineRecognizer = try {
+        val created = newRecognizer(provider)
+        lastEffectiveProvider = provider
+        created
+    } catch (error: Throwable) {
+        if (provider == PROVIDER_CPU) throw error
+        val reason = "${error.javaClass.simpleName}: ${error.message}"
+        lastProviderFallbackReason = reason
+        lastEffectiveProvider = PROVIDER_CPU
+        Log.w(TAG, "MODEL_PROVIDER_FALLBACK id=${model.definition.id} requested=$provider effective=cpu reason=$reason")
+        newRecognizer(PROVIDER_CPU)
+    }
+
+    private fun newRecognizer(provider: String): OfflineRecognizer = OfflineRecognizer(
+        config = OfflineRecognizerConfig(
+            modelConfig = buildModelConfig(model.files, provider),
+            decodingMethod = "greedy_search",
+        ),
+    )
+
+    private fun buildQnnConfig(): QnnConfig? = activeQnnPlan?.let { plan ->
+        QnnConfig(
+            backendLib = plan.backendLib,
+            contextBinary = plan.contextBinary,
+            systemLib = plan.systemLib,
+        )
     }
 
     @Synchronized
@@ -227,7 +327,7 @@ internal class SherpaAsrEngine(
             stream.acceptWaveform(samples, SAMPLE_RATE)
             activeRecognizer.decode(stream)
             val result = activeRecognizer.getResult(stream)
-            val text = postProcessor.process(result.text.cleanTranscript())
+            val text = applyPostProcessing(result.text.cleanTranscript())
             val elapsedMs = SystemClock.elapsedRealtime() - startedAtMs
             if (text.isEmpty()) {
                 Log.i(TAG, "ASR_EMPTY samples=${samples.size} elapsedMs=$elapsedMs")
@@ -241,6 +341,18 @@ internal class SherpaAsrEngine(
         } finally {
             stream.release()
         }
+    }
+
+    /**
+     * TextPostProcessor owns the punctuation model, correction rules, mode handling and
+     * capitalization; the engine applies the mode-specific finishing pass and the user's
+     * capitalization on top so both settings still take effect when the punctuation model
+     * is unavailable. Every step is idempotent, so double application is harmless.
+     */
+    private fun applyPostProcessing(raw: String): String {
+        val processed = postProcessor.process(raw)
+        val punctuated = TextNormalizer.applyPunctuationMode(processed, settings.effectivePunctuationMode)
+        return TextNormalizer.capitalize(punctuated, settings.capitalization)
     }
 
     @Synchronized
@@ -264,6 +376,10 @@ internal class SherpaAsrEngine(
         const val VAD_WINDOW_SAMPLES = 512
         const val FALLBACK_BUFFER_SECONDS = 30
         const val FALLBACK_BUFFER_SAMPLES = SAMPLE_RATE * FALLBACK_BUFFER_SECONDS
+        const val PROVIDER_CPU = "cpu"
+        const val PROVIDER_QNN = "qnn"
+        const val PROVIDER_NNAPI = "nnapi"
+        const val QNN_BACKEND_LIB = "libQnnHtp.so"
     }
 }
 

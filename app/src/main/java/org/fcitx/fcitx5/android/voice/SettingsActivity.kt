@@ -40,6 +40,10 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var autoCorrectionSwitch: MaterialSwitch
     private lateinit var vadSensitivitySpinner: Spinner
     private lateinit var endpointSilenceSpinner: Spinner
+    private lateinit var punctuationModeSpinner: Spinner
+    private lateinit var asrProviderSpinner: Spinner
+    private lateinit var debugModeSwitch: MaterialSwitch
+    private lateinit var debugSaveAudioSwitch: MaterialSwitch
     private lateinit var imeStatus: TextView
     private lateinit var permissionStatus: TextView
     private lateinit var permissionAction: Button
@@ -49,6 +53,8 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var advancedChevron: View
     private var installedModels: List<CatalogModel> = emptyList()
     private var correctionRulesRaw: String = ""
+    // The punctuation-mode spinner only offers SMART/AUTO; OFF is derived from the master switch.
+    private var lastPunctuationMode: PunctuationMode = PunctuationMode.SMART
     private val microphonePermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { renderPermissionState() }
@@ -98,7 +104,13 @@ class SettingsActivity : AppCompatActivity() {
             importModelLauncher.launch(arrayOf("application/zip", "application/x-zip-compressed", "*/*"))
         }
         findViewById<Button>(R.id.uninstall_model).setOnClickListener { uninstallSelectedModel() }
+        findViewById<Button>(R.id.open_model_market).setOnClickListener {
+            startActivity(Intent(this, ModelMarketActivity::class.java))
+        }
         findViewById<Button>(R.id.edit_correction_rules).setOnClickListener { showCorrectionRulesDialog() }
+        findViewById<Button>(R.id.open_debug_logs).setOnClickListener {
+            startActivity(Intent(this, DebugSessionsActivity::class.java))
+        }
         permissionAction.setOnClickListener { requestMicrophonePermission() }
         findViewById<Button>(R.id.open_ime_settings).setOnClickListener { openInputMethodSettings() }
         bindAboutAndLegal()
@@ -118,6 +130,8 @@ class SettingsActivity : AppCompatActivity() {
         super.onResume()
         renderImeState()
         renderPermissionState()
+        // Pick up models installed from the model market while this screen was paused.
+        refreshModels()
     }
 
     override fun onPause() {
@@ -136,6 +150,10 @@ class SettingsActivity : AppCompatActivity() {
         autoCorrectionSwitch = findViewById(R.id.use_auto_correction)
         vadSensitivitySpinner = findViewById(R.id.vad_sensitivity)
         endpointSilenceSpinner = findViewById(R.id.endpoint_silence)
+        punctuationModeSpinner = findViewById(R.id.punctuation_mode)
+        asrProviderSpinner = findViewById(R.id.asr_provider)
+        debugModeSwitch = findViewById(R.id.debug_mode)
+        debugSaveAudioSwitch = findViewById(R.id.debug_save_audio)
         imeStatus = findViewById(R.id.ime_status)
         permissionStatus = findViewById(R.id.permission_status)
         permissionAction = findViewById(R.id.grant_permission)
@@ -151,6 +169,38 @@ class SettingsActivity : AppCompatActivity() {
         languageSpinner.setEntries(R.array.recognition_language_labels)
         vadSensitivitySpinner.setEntries(R.array.vad_sensitivity_labels)
         endpointSilenceSpinner.setEntries(R.array.endpoint_silence_labels)
+        asrProviderSpinner.setLabels(
+            listOf(
+                getString(R.string.provider_cpu),
+                getString(R.string.provider_qnn),
+                getString(R.string.provider_nnapi),
+            )
+        )
+        punctuationModeSpinner.setLabels(
+            listOf(
+                getString(R.string.punctuation_mode_smart),
+                getString(R.string.punctuation_mode_auto),
+            )
+        )
+        punctuationModeSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                lastPunctuationMode = if (position == PUNCTUATION_MODE_AUTO_INDEX) {
+                    PunctuationMode.AUTO
+                } else {
+                    PunctuationMode.SMART
+                }
+            }
+
+            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+        }
+        punctuationSwitch.setOnCheckedChangeListener { _, checked ->
+            // Re-show the mode the user last picked when the master switch turns back on.
+            if (checked) {
+                punctuationModeSpinner.setSelection(
+                    if (lastPunctuationMode == PunctuationMode.AUTO) PUNCTUATION_MODE_AUTO_INDEX else 0
+                )
+            }
+        }
         uiLanguageSpinner.setSelection(UiLanguage.entries.indexOf(currentUiLanguage(this)))
         uiThemeSpinner.setSelection(UiTheme.entries.indexOf(settingsStore.loadUiTheme()))
         uiLanguageSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
@@ -185,10 +235,29 @@ class SettingsActivity : AppCompatActivity() {
         }
     }
 
+    private fun Spinner.setLabels(labels: List<String>) {
+        adapter = ArrayAdapter(
+            this@SettingsActivity,
+            android.R.layout.simple_spinner_item,
+            labels,
+        ).apply {
+            setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        }
+    }
+
     private fun showSettings(settings: AsrSettings) {
         languageSpinner.setSelection(RecognitionLanguage.entries.indexOf(settings.language))
-        itnSwitch.isChecked = settings.useInverseTextNormalization
+        // The ITN switch is hidden: inverse text normalization follows the punctuation master switch.
+        itnSwitch.isChecked = settings.usePunctuation
         punctuationSwitch.isChecked = settings.usePunctuation
+        lastPunctuationMode = settings.punctuationMode.takeIf { it != PunctuationMode.OFF }
+            ?: PunctuationMode.SMART
+        punctuationModeSpinner.setSelection(
+            if (lastPunctuationMode == PunctuationMode.AUTO) PUNCTUATION_MODE_AUTO_INDEX else 0
+        )
+        asrProviderSpinner.setSelection(PROVIDER_CODES.indexOf(settings.provider).coerceAtLeast(0))
+        debugModeSwitch.isChecked = settings.debugModeEnabled
+        debugSaveAudioSwitch.isChecked = settings.debugSaveAudio
         autoCorrectionSwitch.isChecked = settings.useAutoCorrection
         correctionRulesRaw = settings.correctionRules.joinToString("\n") { "${it.from}=>${it.to}" }
         vadSensitivitySpinner.setSelection(VAD_THRESHOLDS.nearestIndex(settings.vadThreshold))
@@ -197,19 +266,30 @@ class SettingsActivity : AppCompatActivity() {
         if (modelIndex >= 0) modelSpinner.setSelection(modelIndex)
     }
 
-    private fun readSettings(): AsrSettings = AsrSettings(
-        language = RecognitionLanguage.entries[languageSpinner.selectedItemPosition.coerceIn(RecognitionLanguage.entries.indices)],
-        useInverseTextNormalization = itnSwitch.isChecked,
-        vadThreshold = VAD_THRESHOLDS[vadSensitivitySpinner.selectedItemPosition.coerceIn(VAD_THRESHOLDS.indices)],
-        vadMinSilenceSeconds = ENDPOINT_SILENCE_SECONDS[
-            endpointSilenceSpinner.selectedItemPosition.coerceIn(ENDPOINT_SILENCE_SECONDS.indices)
-        ],
-        modelId = installedModels.getOrNull(modelSpinner.selectedItemPosition)?.id
-            ?: settingsStore.load().modelId,
-        usePunctuation = punctuationSwitch.isChecked,
-        useAutoCorrection = autoCorrectionSwitch.isChecked,
-        correctionRules = TextNormalizer.parseRules(correctionRulesRaw),
-    )
+    private fun readSettings(): AsrSettings {
+        val stored = settingsStore.load()
+        val punctuationOn = punctuationSwitch.isChecked
+        return AsrSettings(
+            language = RecognitionLanguage.entries[languageSpinner.selectedItemPosition.coerceIn(RecognitionLanguage.entries.indices)],
+            // Bound to the punctuation master switch; the standalone ITN switch is hidden.
+            useInverseTextNormalization = punctuationOn,
+            vadThreshold = VAD_THRESHOLDS[vadSensitivitySpinner.selectedItemPosition.coerceIn(VAD_THRESHOLDS.indices)],
+            vadMinSilenceSeconds = ENDPOINT_SILENCE_SECONDS[
+                endpointSilenceSpinner.selectedItemPosition.coerceIn(ENDPOINT_SILENCE_SECONDS.indices)
+            ],
+            modelId = installedModels.getOrNull(modelSpinner.selectedItemPosition)?.id
+                ?: stored.modelId,
+            usePunctuation = punctuationOn,
+            useAutoCorrection = autoCorrectionSwitch.isChecked,
+            correctionRules = TextNormalizer.parseRules(correctionRulesRaw),
+            punctuationMode = if (punctuationOn) lastPunctuationMode else PunctuationMode.OFF,
+            capitalization = stored.capitalization,
+            provider = PROVIDER_CODES.getOrNull(asrProviderSpinner.selectedItemPosition) ?: "cpu",
+            numThreads = stored.numThreads,
+            debugModeEnabled = debugModeSwitch.isChecked,
+            debugSaveAudio = debugSaveAudioSwitch.isChecked,
+        )
+    }
 
     private fun refreshModels(preferredId: String? = null) {
         modelStatus.setText(R.string.model_status_loading)
@@ -388,6 +468,8 @@ class SettingsActivity : AppCompatActivity() {
     companion object {
         const val EXTRA_REQUEST_MICROPHONE_PERMISSION = "request_microphone_permission"
         private const val TAG = "FCITX5-SENSEVOICE"
+        private const val PUNCTUATION_MODE_AUTO_INDEX = 1
+        private val PROVIDER_CODES = listOf("cpu", "qnn", "nnapi")
         private const val GITHUB_REPOSITORY_URL = "https://github.com/sterraMind/fcitx5-voice"
         private val VAD_THRESHOLDS = floatArrayOf(0.15f, AsrSettings.DEFAULT_VAD_THRESHOLD, 0.4f)
         private val ENDPOINT_SILENCE_SECONDS =

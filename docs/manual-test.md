@@ -105,12 +105,14 @@ This is a manual acceptance step because wireless ADB depends on Wi-Fi:
 4. Use Fcitx5 to open Fcitx5 Voice.
 5. Record a Chinese phrase and confirm it is committed.
 
-The APK must also declare no `INTERNET` permission:
+The APK declares `INTERNET` only for downloading models from the Model Market; offline recognition with an already-installed model must work in airplane mode. Verify declared permissions:
 
 ```bash
 $ANDROID_HOME/build-tools/36.0.0/aapt2 dump permissions \
   app/build/outputs/apk/debug/app-debug.apk
 ```
+
+Expected permissions include `android.permission.RECORD_AUDIO` and `android.permission.INTERNET`.
 
 ## Multi-application matrix
 

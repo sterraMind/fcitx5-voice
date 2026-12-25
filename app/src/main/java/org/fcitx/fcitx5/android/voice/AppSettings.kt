@@ -46,12 +46,36 @@ internal enum class UiTheme(val code: String, val appCompatMode: Int, val nightM
     }
 }
 
-// AppCompat handles forced night mode for activities; the IME has no delegate, so it overrides the config itself.
+/**
+ * Builds a themed + localized context for IME panel inflation.
+ *
+ * Must be derived from the service/activity context (which owns the display's ResourcesImpl),
+ * never from `applicationContext.createConfigurationContext`, because application-level contexts
+ * can produce a CompatibilityInfo scale (e.g. 0.75 -> 420dpi on a 560dpi display) and mis-layout the panel.
+ */
 internal fun wrapUiTheme(context: Context): Context {
-    val nightMode = AppSettings(context).loadUiTheme().nightMode ?: return context
+    val appContext = context.applicationContext ?: context
     val config = Configuration(context.resources.configuration)
+    val explicitNightMode = AppSettings(appContext).loadUiTheme().nightMode
+    val nightMode = explicitNightMode
+        ?: (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK)
+            .takeIf { it != Configuration.UI_MODE_NIGHT_UNDEFINED }
+        ?: Configuration.UI_MODE_NIGHT_NO
     config.uiMode = (config.uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or nightMode
-    return context.createConfigurationContext(config)
+    config.fontScale = context.resources.configuration.fontScale
+    val locales = LocaleManagerCompat.getApplicationLocales(appContext)
+    if (!locales.isEmpty) {
+        config.setLocales(android.os.LocaleList.forLanguageTags(locales.toLanguageTags()))
+    }
+    val created = context.createConfigurationContext(config)
+    val baseMetrics = context.resources.displayMetrics
+    val themedConfig = if (created.resources.displayMetrics.densityDpi != baseMetrics.densityDpi) {
+        config.densityDpi = baseMetrics.densityDpi
+        context.createConfigurationContext(config)
+    } else {
+        created
+    }
+    return android.view.ContextThemeWrapper(themedConfig, R.style.Theme_Fcitx5SenseVoice_Settings)
 }
 
 internal enum class RecognitionLanguage(val code: String) {
@@ -67,6 +91,29 @@ internal enum class RecognitionLanguage(val code: String) {
     }
 }
 
+internal enum class PunctuationMode(val code: String) {
+    AUTO("auto"),
+    SMART("smart"),
+    OFF("off");
+
+    companion object {
+        fun fromCode(code: String?): PunctuationMode =
+            entries.firstOrNull { it.code == code } ?: SMART
+    }
+}
+
+internal enum class CapitalizationMode(val code: String) {
+    AS_SPOKEN("as_spoken"),
+    SENTENCE("sentence"),
+    LOWERCASE("lowercase"),
+    UPPERCASE("uppercase");
+
+    companion object {
+        fun fromCode(code: String?): CapitalizationMode =
+            entries.firstOrNull { it.code == code } ?: AS_SPOKEN
+    }
+}
+
 internal data class AsrSettings(
     val language: RecognitionLanguage = RecognitionLanguage.AUTO,
     val useInverseTextNormalization: Boolean = true,
@@ -76,7 +123,16 @@ internal data class AsrSettings(
     val usePunctuation: Boolean = true,
     val useAutoCorrection: Boolean = true,
     val correctionRules: List<CorrectionRule> = emptyList(),
+    val punctuationMode: PunctuationMode = PunctuationMode.SMART,
+    val capitalization: CapitalizationMode = CapitalizationMode.AS_SPOKEN,
+    val provider: String = "cpu",
+    val numThreads: Int = 2,
+    val debugModeEnabled: Boolean = false,
+    val debugSaveAudio: Boolean = true,
 ) {
+    val effectivePunctuationMode: PunctuationMode
+        get() = if (!usePunctuation) PunctuationMode.OFF else punctuationMode
+
     companion object {
         const val DEFAULT_VAD_THRESHOLD = 0.25f
         const val DEFAULT_VAD_MIN_SILENCE_SECONDS = 0.7f
@@ -91,6 +147,12 @@ internal data class AsrSettings(
             usePunctuation: Boolean = true,
             useAutoCorrection: Boolean = true,
             correctionRules: String? = "",
+            punctuationModeCode: String? = PunctuationMode.SMART.code,
+            capitalizationCode: String? = CapitalizationMode.AS_SPOKEN.code,
+            provider: String? = "cpu",
+            numThreads: Int = 2,
+            debugModeEnabled: Boolean = false,
+            debugSaveAudio: Boolean = true,
         ): AsrSettings = AsrSettings(
             language = RecognitionLanguage.fromCode(languageCode),
             useInverseTextNormalization = useInverseTextNormalization,
@@ -101,6 +163,15 @@ internal data class AsrSettings(
             usePunctuation = usePunctuation,
             useAutoCorrection = useAutoCorrection,
             correctionRules = correctionRules?.let(TextNormalizer::parseRules).orEmpty(),
+            punctuationMode = PunctuationMode.fromCode(punctuationModeCode),
+            capitalization = CapitalizationMode.fromCode(capitalizationCode),
+            provider = when (provider) {
+                "qnn", "nnapi" -> provider
+                else -> "cpu"
+            },
+            numThreads = numThreads.coerceIn(1, 4),
+            debugModeEnabled = debugModeEnabled,
+            debugSaveAudio = debugSaveAudio,
         )
     }
 }
@@ -127,6 +198,12 @@ internal class AppSettings(context: Context) {
         usePunctuation = preferences.getBoolean(KEY_USE_PUNCTUATION, true),
         useAutoCorrection = preferences.getBoolean(KEY_USE_AUTO_CORRECTION, true),
         correctionRules = preferences.getString(KEY_CORRECTION_RULES, ""),
+        punctuationModeCode = preferences.getString(KEY_PUNCTUATION_MODE, PunctuationMode.SMART.code),
+        capitalizationCode = preferences.getString(KEY_CAPITALIZATION, CapitalizationMode.AS_SPOKEN.code),
+        provider = preferences.getString(KEY_PROVIDER, "cpu"),
+        numThreads = preferences.getInt(KEY_NUM_THREADS, 2),
+        debugModeEnabled = preferences.getBoolean(KEY_DEBUG_MODE, false),
+        debugSaveAudio = preferences.getBoolean(KEY_DEBUG_SAVE_AUDIO, true),
     )
 
     fun save(settings: AsrSettings) {
@@ -141,6 +218,12 @@ internal class AppSettings(context: Context) {
             .putString(KEY_CORRECTION_RULES, settings.correctionRules.joinToString("\n") {
                 "${it.from}=>${it.to}"
             })
+            .putString(KEY_PUNCTUATION_MODE, settings.punctuationMode.code)
+            .putString(KEY_CAPITALIZATION, settings.capitalization.code)
+            .putString(KEY_PROVIDER, settings.provider)
+            .putInt(KEY_NUM_THREADS, settings.numThreads)
+            .putBoolean(KEY_DEBUG_MODE, settings.debugModeEnabled)
+            .putBoolean(KEY_DEBUG_SAVE_AUDIO, settings.debugSaveAudio)
             .apply()
     }
 
@@ -155,5 +238,11 @@ internal class AppSettings(context: Context) {
         const val KEY_USE_PUNCTUATION = "use_punctuation"
         const val KEY_USE_AUTO_CORRECTION = "use_auto_correction"
         const val KEY_CORRECTION_RULES = "correction_rules"
+        const val KEY_PUNCTUATION_MODE = "punctuation_mode"
+        const val KEY_CAPITALIZATION = "capitalization"
+        const val KEY_PROVIDER = "asr_provider"
+        const val KEY_NUM_THREADS = "asr_num_threads"
+        const val KEY_DEBUG_MODE = "debug_mode_enabled"
+        const val KEY_DEBUG_SAVE_AUDIO = "debug_save_audio"
     }
 }

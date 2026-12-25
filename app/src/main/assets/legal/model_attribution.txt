@@ -32,3 +32,10 @@ Silero VAD
 - Upstream: https://github.com/snakers4/silero-vad
 - License: MIT
 - Copyright (c) 2020-present Silero Team
+
+Model Market downloads (only downloaded when the user explicitly selects a model and confirms download)
+- SenseVoice Small multilingual INT8 (2024-07-17): FunAudioLLM / Alibaba Group, original checkpoint, SenseVoice name retained per FunASR Model Open Source License Agreement v1.1. Downloaded from csukuangfj/sherpa-onnx-sense-voice-2024-07-17 (https://huggingface.co/FunAudioLLM/SenseVoiceSmall).
+- Paraformer Chinese INT8 (2025-10-07): Alibaba DAMO Academy FunASR Paraformer, converted by k2-fsa sherpa-onnx (https://huggingface.co/csukuangfj/sherpa-onnx-paraformer-zh-int8-2025-10-07). Check the linked upstream model card for its license terms before commercial redistribution.
+- Paraformer trilingual INT8 (zh/yue/en, 2023-02-06): Alibaba DAMO Academy Paraformer Chinese-Cantonese-English trilingual checkpoint, converted by k2-fsa sherpa-onnx (https://huggingface.co/csukuangfj/sherpa-onnx-paraformer-trilingual-zh-cantonese-en). Check the linked upstream model card for license terms.
+- Whisper Tiny multilingual INT8: OpenAI Whisper (`whisper` model, MIT License, Copyright (c) 2022 OpenAI, https://github.com/openai/whisper/blob/main/LICENSE), converted ONNX files from csukuangfj/sherpa-onnx-whisper-tiny (https://huggingface.co/csukuangfj/sherpa-onnx-whisper-tiny).
+- FunASR Nano 2025-12 INT8 (encoder_adaptor, llm, embedding, Qwen3-0.6B tokenizer): FunAudioLLM / Tongyi Lab Fun-ASR-Nano-2512 (Apache-2.0 per model card, https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-2512), converted ONNX files and Qwen3-0.6B tokenizer from csukuangfj/sherpa-onnx-funasr-nano-int8-2025-12-30. Tokenizer files (`vocab.json`, `merges.txt`, `tokenizer.json`) are from Qwen3-0.6B (Apache-2.0, https://huggingface.co/Qwen/Qwen3-0.6B).

@@ -59,7 +59,7 @@ Recognition language, selected model, punctuation, auto-correction rules, invers
 
 ## Offline and privacy properties
 
-- The manifest has no `INTERNET` permission.
-- No runtime downloader or cloud fallback exists.
+- `INTERNET` permission is declared solely for downloading user-selected models in the Model Market (`ModelDownloadManager`).
+- Speech recognition has no cloud fallback and always runs on-device via sherpa-onnx.
 - Audio is bounded in memory; it is not written to shared or private storage.
 - Logs contain durations, sample counts, result lengths, and error diagnostics, never raw PCM or complete transcript text.

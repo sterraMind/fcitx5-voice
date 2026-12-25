@@ -1,6 +1,6 @@
 # User-imported model packages
 
-Fcitx5 Voice keeps its bundled SenseVoice and punctuation models, and also accepts a local ZIP package from **Settings → 识别模型 → 导入模型包（ZIP）**. The app has no `INTERNET` permission, so the user downloads or builds the package separately and transfers it to the phone.
+Fcitx5 Voice keeps its bundled SenseVoice and punctuation models, offers downloadable models in **Settings → Model Market** (`INTERNET` is used only to fetch the model files the user chooses), and also accepts a local ZIP package from **Settings → 识别模型 → 导入模型包（ZIP）** for fully offline sideloading.
 
 ## Package layout
 

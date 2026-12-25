@@ -30,8 +30,8 @@ android {
         applicationId = "org.fcitx.fcitx5.android.voice"
         minSdk = 28
         targetSdk = 36
-        versionCode = 10
-        versionName = "0.3.0"
+        versionCode = 11
+        versionName = "0.4.0"
 
         ndk {
             abiFilters += "arm64-v8a"

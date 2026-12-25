@@ -207,6 +207,11 @@
                 style="@style/SettingsSecondaryButton"
                 android:text="@string/uninstall_model" />
 
+            <Button
+                android:id="@+id/open_model_market"
+                style="@style/SettingsSecondaryButton"
+                android:text="@string/open_model_market" />
+
             <View style="@style/SettingsDivider" />
 
             <com.google.android.material.materialswitch.MaterialSwitch
@@ -260,6 +265,7 @@
                 android:id="@+id/recognition_language"
                 style="@style/SettingsSpinner" />
 
+            <!-- Hidden on purpose: inverse text normalization is bound to the punctuation master switch. -->
             <com.google.android.material.materialswitch.MaterialSwitch
                 android:id="@+id/use_itn"
                 android:layout_width="match_parent"
@@ -268,11 +274,13 @@
                 android:minHeight="48dp"
                 android:text="@string/use_itn"
                 android:textColor="@color/voice_text_primary"
-                android:textSize="16sp" />
+                android:textSize="16sp"
+                android:visibility="gone" />
 
             <TextView
                 style="@style/SettingsItemDescription"
-                android:text="@string/use_itn_description" />
+                android:text="@string/use_itn_description"
+                android:visibility="gone" />
         </LinearLayout>
 
         <LinearLayout style="@style/SettingsCard">
@@ -338,6 +346,63 @@
                 <Spinner
                     android:id="@+id/endpoint_silence"
                     style="@style/SettingsSpinner" />
+
+                <TextView
+                    style="@style/SettingsItemTitle"
+                    android:layout_marginTop="20dp"
+                    android:text="@string/punctuation_mode" />
+
+                <TextView
+                    style="@style/SettingsItemDescription"
+                    android:text="@string/punctuation_mode_description" />
+
+                <Spinner
+                    android:id="@+id/punctuation_mode"
+                    style="@style/SettingsSpinner" />
+
+                <TextView
+                    style="@style/SettingsItemTitle"
+                    android:layout_marginTop="20dp"
+                    android:text="@string/asr_provider" />
+
+                <TextView
+                    style="@style/SettingsItemDescription"
+                    android:text="@string/asr_provider_description" />
+
+                <Spinner
+                    android:id="@+id/asr_provider"
+                    style="@style/SettingsSpinner" />
+
+                <View style="@style/SettingsDivider" />
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/debug_mode"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:minHeight="48dp"
+                    android:text="@string/debug_mode"
+                    android:textColor="@color/voice_text_primary"
+                    android:textSize="16sp" />
+
+                <TextView
+                    style="@style/SettingsItemDescription"
+                    android:text="@string/debug_mode_description" />
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/debug_save_audio"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:minHeight="48dp"
+                    android:text="@string/debug_save_audio"
+                    android:textColor="@color/voice_text_primary"
+                    android:textSize="16sp" />
+
+                <Button
+                    android:id="@+id/open_debug_logs"
+                    style="@style/SettingsSecondaryButton"
+                    android:text="@string/open_debug_logs" />
             </LinearLayout>
         </LinearLayout>
 

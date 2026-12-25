@@ -50,12 +50,64 @@ internal object TextNormalizer {
         return result
     }
 
+    private val INLINE_DOT = Regex("(\\p{Alnum})\\.(\\p{Alnum})")
+    private const val DOT_PLACEHOLDER = "\u0001"
+
     /**
      * Removes punctuation already emitted by ASR so the punctuation model can restore it
-     * without producing duplicate marks.
+     * without producing duplicate marks. Dots inside decimals, versions or domains
+     * (e.g. 1.2.3, example.com) are preserved.
      */
-    fun stripPunctuation(text: String): String =
-        text.replace(PUNCTUATION, " ").replace(MULTIPLE_SPACES, " ").trim()
+    fun stripPunctuation(text: String): String {
+        val protectedText = protectInlineDots(text)
+        return protectedText
+            .replace(PUNCTUATION, " ")
+            .replace(MULTIPLE_SPACES, " ")
+            .trim()
+            .replace(DOT_PLACEHOLDER, ".")
+    }
+
+    private fun protectInlineDots(text: String): String {
+        var current = text
+        while (true) {
+            val next = current.replace(INLINE_DOT, "$1$DOT_PLACEHOLDER$2")
+            if (next == current) return current
+            current = next
+        }
+    }
+
+    /** Idempotent mode pass so text also behaves sensibly when the punctuation model is absent. */
+    fun applyPunctuationMode(text: String, mode: PunctuationMode): String = when (mode) {
+        PunctuationMode.OFF -> stripPunctuation(text)
+        PunctuationMode.AUTO -> text.trim()
+        PunctuationMode.SMART -> text
+            .replace(Regex("""\s+([，。！？；：、])"""), "$1")
+            .replace(Regex("""([，。！？；：、])\s+"""), "$1")
+            .replace(Regex("""([。！？])[。！？]+"""), "$1")
+            .trim()
+    }
+
+    fun capitalize(text: String, mode: CapitalizationMode): String = when (mode) {
+        CapitalizationMode.AS_SPOKEN -> text
+        CapitalizationMode.LOWERCASE -> text.lowercase(java.util.Locale.ROOT)
+        CapitalizationMode.UPPERCASE -> text.uppercase(java.util.Locale.ROOT)
+        CapitalizationMode.SENTENCE -> {
+            val builder = StringBuilder(text)
+            var shouldCapitalize = true
+            for (i in builder.indices) {
+                val ch = builder[i]
+                if (shouldCapitalize && ch.isLetter()) {
+                    builder[i] = ch.uppercaseChar()
+                    shouldCapitalize = false
+                } else if (ch == '.' || ch == '!' || ch == '?' || ch == '\n') {
+                    shouldCapitalize = true
+                } else if (!ch.isWhitespace()) {
+                    shouldCapitalize = false
+                }
+            }
+            builder.toString()
+        }
+    }
 
     private val HAN_REGEX = Regex("\\p{IsHan}")
     private val SENTENCE_PUNCTUATION = Regex("[，。！？,.!?]")

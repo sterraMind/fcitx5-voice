@@ -2,6 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Used strictly to download user-selected models from the model market. -->
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <application
         android:allowBackup="false"
@@ -27,6 +29,26 @@
             android:exported="false"
             android:label="@string/legal_section"
             android:theme="@style/Theme.Fcitx5SenseVoice.Settings" />
+
+        <activity
+            android:name=".ModelMarketActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Fcitx5SenseVoice.Settings" />
+
+        <activity
+            android:name=".DebugSessionsActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Fcitx5SenseVoice.Settings" />
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
 
         <!-- Below API 33, AppCompat keeps per-app language only if this service persists it across process restarts. -->
         <service

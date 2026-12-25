@@ -47,7 +47,7 @@ VoiceInputMethodService (main thread: lifecycle, UI, InputConnection)
 - Post-processing: when punctuation is enabled, punctuation is predicted with the bundled CT-Transformer model; ITN and user-defined correction rules are applied through the text post-processor.
 - ABI: `arm64-v8a` only.
 - Android: `minSdk 28`, `targetSdk 36`.
-- Network: the APK does not request `android.permission.INTERNET`; models are downloaded separately and imported from a local ZIP.
+- Network: speech recognition runs 100% on-device. The APK requests `android.permission.INTERNET` only for downloading models the user selects in **Settings → Model Market**; users can also import local ZIP packages without network access.
 
 See [docs/architecture.md](docs/architecture.md) for lifecycle and resource details.
 
@@ -165,7 +165,7 @@ The bundled punctuation model is `models/punctuation/model.int8.onnx` (CT-Transf
 
 ## Offline guarantee
 
-- No `INTERNET` permission.
+- `INTERNET` is used solely for user-initiated model market downloads; no audio or transcripts are ever uploaded.
 - No HTTP, WebSocket, telemetry, cloud ASR, or runtime model download path.
 - Audio remains in bounded in-memory VAD and 30-second fallback buffers and is discarded after recognition.
 - Transcripts are committed only to the active Android `InputConnection` and are not logged verbatim.

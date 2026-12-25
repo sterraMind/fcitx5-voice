@@ -47,7 +47,7 @@ VoiceInputMethodService（主线程：生命周期、界面、InputConnection）
 - 后处理：启用标点时使用内置 CT-Transformer 模型预测标点；ITN 与用户自定义替换规则由文本后处理器应用。
 - ABI：仅 `arm64-v8a`。
 - Android：`minSdk 28`，`targetSdk 36`。
-- 网络：APK 不申请 `android.permission.INTERNET` 权限；模型需另行下载，再从本地 ZIP 导入。
+- 网络：语音识别 100% 在设备本地完成；APK 申请 `android.permission.INTERNET` 仅用于在「设置 → 模型市场」中下载用户主动选择的模型，也可不联网从本地 ZIP 导入模型。
 
 生命周期和资源管理详见 [docs/architecture.md](docs/architecture.md)。
 
@@ -165,7 +165,7 @@ adb shell ime enable org.fcitx.fcitx5.android.voice/.VoiceInputMethodService
 
 ## 离线与隐私
 
-- 不申请 `INTERNET` 权限。
+- `INTERNET` 权限仅用于模型市场下载；绝不上传任何音频或识别文本。
 - 不包含 HTTP、WebSocket、遥测、云端 ASR 或运行时模型下载路径。
 - 音频只保存在有界内存 VAD 缓冲区和最长 30 秒的回退缓冲区中，识别后立即丢弃。
 - 识别文字只提交给当前 Android `InputConnection`，日志不记录完整文本。

@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.4.0 (versionCode 11) — 2026-12-25
+
+### Added
+
+- Model market with one-tap download, SHA-256 verification, resume, cancel, delete, and switching for SenseVoice Small, Paraformer (Mandarin and Mandarin/Cantonese/English), Whisper Tiny multilingual, and FunASR Nano 2025-12 (dialects and accents), plus local ZIP import and a link to open the upstream model page.
+- Declared `INTERNET` permission used strictly for user-initiated model downloads; speech recognition stays 100% on-device and model license/source is shown before download.
+- Optional NPU acceleration (`cpu`, `qnn`, `nnapi`) with automatic fallback to CPU when NPU execution is unavailable.
+- Punctuation modes (`off`, `auto`, `smart`), capitalization modes (`as_spoken`, `sentence`, `lowercase`, `uppercase`), and a separate auto-correction switch with editable `from=>to` rules.
+- Optional debug recording of recognition sessions (audio, raw transcript, post-processed text) stored only in the app's private directory, with a viewer to inspect, share, or delete sessions. Off by default.
+
+### Fixed
+
+- Keyboard view theme/density wrapper so the input view renders correctly instead of showing a blank or solid-colored panel.
+- Offline engine configuration for FunASR Nano (prompt parameters, tokenizer directory layout with `vocab.json`, `merges.txt`, and `tokenizer.json` together, and language auto-detection), Whisper (`tokens`, language, threads), and Paraformer (`tokens`, threads), with per-model thread and provider settings applied.
+
 ## 0.3.0 (versionCode 10) — 2026-12-24
 
 ### Added

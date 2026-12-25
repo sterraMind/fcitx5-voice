@@ -1,6 +1,7 @@
 package org.fcitx.fcitx5.android.voice
 
 import android.util.Log
+import java.util.Locale
 
 internal class TextPostProcessor(
     private var punctuation: PunctuationProcessor?,
@@ -19,6 +20,12 @@ internal class TextPostProcessor(
     fun process(text: String): String {
         if (text.isBlank()) return ""
         val rules = correctionRules()
+        val mode = settings.effectivePunctuationMode
+        if (mode == PunctuationMode.OFF) {
+            val stripped = TextNormalizer.stripPunctuation(text)
+            return applyCapitalization(TextNormalizer.normalize(stripped, rules))
+        }
+
         val cleaned = TextNormalizer.normalize(text, rules)
         val unpunctuated = TextNormalizer.stripPunctuation(cleaned)
         if (unpunctuated.isEmpty()) return ""
@@ -27,27 +34,73 @@ internal class TextPostProcessor(
         if (!containsHan && !unpunctuated.any { it.isWhitespace() }) {
             // Single Latin words are inserted into code, chats, or fields where a forced
             // trailing sentence period is unwanted.
-            return cleaned.trimEnd('.', '。').trimEnd()
+            return applyCapitalization(cleaned.trimEnd('.', '。').trimEnd())
         }
 
-        val activePunctuation = punctuation ?: return cleaned
-        if (!containsHan) {
-            // Keep English punctuation and casing already produced by ASR (ITN). Only fall
-            // back to CT-Transformer for long unpunctuated English, mapping Chinese marks.
-            if (TextNormalizer.hasSentencePunctuation(cleaned)) return cleaned
-            val words = unpunctuated.split(Regex("\\s+")).filter { it.isNotEmpty() }
-            if (words.size < 3) return cleaned
-            val punctuated = TextNormalizer.toEnglishPunctuation(activePunctuation.addPunctuation(unpunctuated))
-            return TextNormalizer.normalize(punctuated, rules)
-        }
+        val activePunctuation = punctuation
+        val punctuated = when {
+            activePunctuation == null -> cleaned
+            !containsHan -> {
+                // Keep English punctuation and casing already produced by ASR (ITN). Only fall
+                // back to CT-Transformer for long unpunctuated English, mapping Chinese marks.
+                if (TextNormalizer.hasSentencePunctuation(cleaned)) {
+                    cleaned
+                } else {
+                    val words = unpunctuated.split(Regex("\\s+")).filter { it.isNotEmpty() }
+                    if (words.size < 3) {
+                        cleaned
+                    } else {
+                        val fromModel = TextNormalizer.toEnglishPunctuation(activePunctuation.addPunctuation(unpunctuated))
+                        TextNormalizer.normalize(fromModel, rules)
+                    }
+                }
+            }
 
-        val punctuated = activePunctuation.addPunctuation(unpunctuated)
-        return TextNormalizer.normalize(punctuated, rules)
+            else -> {
+                val fromModel = activePunctuation.addPunctuation(unpunctuated)
+                TextNormalizer.normalize(if (mode == PunctuationMode.SMART) tidySmartPunctuation(fromModel) else fromModel, rules)
+            }
+        }
+        return applyCapitalization(punctuated)
     }
 
     fun release() {
         punctuation?.release()
         punctuation = null
+    }
+
+    /** In SMART mode, keep full-width Han punctuation adjacent to Han characters and avoid duplicate trailing marks. */
+    private fun tidySmartPunctuation(text: String): String {
+        var result = text
+            .replace(Regex("""\s+([，。！？；：、])"""), "$1")
+            .replace(Regex("""([，。！？；：、])\s+"""), "$1")
+        result = result.replace(Regex("""([。！？])[。！？]+"""), "$1")
+        return result.trim()
+    }
+
+    private fun applyCapitalization(text: String): String = when (settings.capitalization) {
+        CapitalizationMode.AS_SPOKEN -> text
+        CapitalizationMode.SENTENCE -> capitalizeSentences(text)
+        CapitalizationMode.LOWERCASE -> text.lowercase(Locale.ROOT)
+        CapitalizationMode.UPPERCASE -> text.uppercase(Locale.ROOT)
+    }
+
+    private fun capitalizeSentences(text: String): String {
+        val builder = StringBuilder(text)
+        var shouldCapitalize = true
+        for (i in builder.indices) {
+            val ch = builder[i]
+            if (shouldCapitalize && ch.isLetter()) {
+                val upper = ch.uppercaseChar()
+                builder[i] = upper
+                shouldCapitalize = false
+            } else if (ch == '.' || ch == '!' || ch == '?' || ch == '\n') {
+                shouldCapitalize = true
+            } else if (!ch.isWhitespace()) {
+                shouldCapitalize = false
+            }
+        }
+        return builder.toString()
     }
 
     private fun correctionRules(): List<CorrectionRule> =

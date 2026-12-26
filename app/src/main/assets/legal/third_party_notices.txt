@@ -43,4 +43,4 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 Names, marks, and artwork
 This is an unofficial, independent Android Voice IME. It is not an Fcitx addon and is not affiliated with the Fcitx, SenseVoice, FunASR, Google, Android, Linux, or Tux projects or their owners. Apache-2.0 grants no trademark rights.
 
-The launcher icon is an original penguin-inspired vector drawn for this project. No upstream Fcitx, Tux, Google Voice Input, or Typeless artwork is embedded.
+The launcher icon is an original wave-to-text vector drawn for this project. No upstream Fcitx, Tux, Google Voice Input, or Typeless artwork is embedded.

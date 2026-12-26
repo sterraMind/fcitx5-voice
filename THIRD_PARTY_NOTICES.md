@@ -100,4 +100,4 @@ SOFTWARE.
 
 This is an unofficial, independent Android Voice IME. It is not an Fcitx addon and is not affiliated with the Fcitx, SenseVoice, FunASR, Google, Android, Linux, or Tux projects or their owners. Apache-2.0 grants no trademark rights.
 
-The launcher foreground is an original penguin-inspired vector drawn for this project; no upstream Fcitx, Tux, Google Voice Input, or Typeless artwork is embedded. References to other products describe interoperability or design comparison only.
+The launcher foreground is an original wave-to-text vector drawn for this project; no upstream Fcitx, Tux, Google Voice Input, or Typeless artwork is embedded. References to other products describe interoperability or design comparison only.

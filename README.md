@@ -2,89 +2,103 @@
 
 [English](README.md) | [简体中文](README.zh-CN.md)
 
-## Closed testing (Alpha)
+Android offline voice input method (IME) forked from [Fcitx5 SenseVoice](https://github.com/stormrise/fcitx5-sensevoice), maintained at **[sterraMind/fcitx5-voice](https://github.com/sterraMind/fcitx5-voice)**.
 
-1. Join the tester Google Group with your **Google account**: **stormrisebeta@googlegroups.com**
-2. Open the Closed testing link below, opt in, then install from Google Play
-
-[![Get it on Google Play](docs/play-store/google-play-badge-en.png)](https://play.google.com/apps/testing/org.fcitx.fcitx5.android.voice)
-
-| Join method | Link |
-|---|---|
-| **Tester Google Group** | stormrisebeta@googlegroups.com |
-| **Join on the web** | https://play.google.com/apps/testing/org.fcitx.fcitx5.android.voice |
-| **Join on Android** | https://play.google.com/store/apps/details?id=org.fcitx.fcitx5.android.voice |
-
-> You must join the Google Group before the Play testing links work. `arm64-v8a` devices only.
-
-Offline voice IME for Android, powered by sherpa-onnx, Silero VAD, and local ASR models. Version `0.2.0` adds user-imported models, automatic punctuation, and configurable auto-correction.
-
-This project is **not a Fcitx5 addon** and does not modify Fcitx5 Android. It is an independent standard Android `InputMethodService`. Fcitx5 discovers it through `android:imeSubtypeMode="voice"` and can switch to it from its voice-input button.
+Current release: **0.4.1** (versionCode 12). Download the signed standalone APK from [GitHub Releases](https://github.com/sterraMind/fcitx5-voice/releases/latest). The APK bundles the ASR and punctuation models, so no first-launch download is needed. Only `arm64-v8a` devices on Android 9 (API 28) or newer are supported.
 
 > [!IMPORTANT]
-> This is an unofficial project and is not affiliated with Fcitx, SenseVoice, FunASR, Google, Android, Linux, or their owners. The repository source is Apache-2.0, but downloaded runtimes and model weights remain under separate terms. Do not redistribute a generated APK until the [binary release checklist](docs/release-checklist.md#public-apk-or-app-store-release) is complete.
+> This is an unofficial project and is not affiliated with Fcitx, SenseVoice, FunASR, Google, or Android. Original source code is Apache-2.0; bundled and downloadable models and native runtimes keep their own licenses. See [License and upstream attribution](#license-and-upstream-attribution).
 
 ![Voice input panel](docs/screenshots/sensevoice-ime-panel.png)
+
+## What this fork adds
+
+Compared with upstream Fcitx5 SenseVoice:
+
+- **Bundled original SenseVoiceSmall**: the 2024-07-17 multilingual INT8 checkpoint (zh, yue, en, ja, ko) replaces the Cantonese fine-tune, fixing uppercase-only English output and improving Chinese-English mixed speech. Punctuation uses the CT-Transformer zh-en INT8 model.
+- **Model market**: download models directly in the app with SHA-256 verification, resume, one-tap cancel, automatic retry, storage checks, and Material 3 confirmation dialogs. Also supports importing local ZIP model packages.
+- **Hardware acceleration options**: CPU, QNN, and NNAPI providers with automatic CPU fallback. Standard ONNX models stay on CPU unless a precompiled QNN context binary and QNN libraries are supplied; NNAPI is available but was slower than CPU in our benchmark (see [Known limitations](#known-limitations)).
+- **Text post-processing modes**: punctuation (`smart`, `auto`, `off`), capitalization (`as_spoken`, `sentence`, `lowercase`, `uppercase`), ITN, and user-defined `from=>to` auto-correction rules.
+- **Debug recording (off by default)**: optionally records the session audio, raw ASR text, and final text to app-private storage, with an in-app viewer to share or delete sessions. Nothing is uploaded.
+- **Release automation**: tagging `v*` builds and publishes a signed standalone APK via GitHub Actions.
 
 ## Architecture
 
 ```text
 Fcitx5 / Android IME switcher
         ↓
-VoiceInputMethodService (main thread: lifecycle, UI, InputConnection)
+VoiceInputMethodService (lifecycle, UI, InputConnection)
         ├── PcmAudioRecorder (dedicated AudioRecord thread)
-        ├── SherpaAsrEngine (single ASR executor: Silero VAD + offline decode)
+        ├── SherpaAsrEngine (Silero VAD + offline sherpa-onnx decode)
         ├── PunctuationProcessor (optional CT-Transformer punctuation)
-        └── TextPostProcessor / TextNormalizer (ITN and auto-correction)
+        ├── TextPostProcessor / TextNormalizer (ITN, punctuation modes, correction rules)
+        └── DebugRecorder (optional, app-private audio + transcript log)
                 ↓
-        sherpa-onnx v1.13.8 + Silero VAD + bundled or imported local model
+        sherpa-onnx v1.13.8 + Silero VAD + bundled, imported, or downloaded local model
                 ↓
         InputConnection.commitText() per completed speech segment
 ```
 
-- Audio: 16 kHz, mono, signed PCM16. Recording has no length limit; the no-segment fallback keeps only the latest 30 seconds.
-- ASR: Silero VAD probabilities are evaluated every 512 samples and passed through a tested local endpoint state machine, followed by non-streaming decode for each completed speech segment. This provides pause-delimited incremental commits, not model-level partial results. The engine supports `SENSE_VOICE`, `PARAFORMER`, `WHISPER`, `FUNASR_NANO`, and `QWEN3_ASR` model families.
-- Post-processing: when punctuation is enabled, punctuation is predicted with the bundled CT-Transformer model; ITN and user-defined correction rules are applied through the text post-processor.
-- ABI: `arm64-v8a` only.
-- Android: `minSdk 28`, `targetSdk 36`.
-- Network: speech recognition runs 100% on-device. The APK requests `android.permission.INTERNET` only for downloading models the user selects in **Settings → Model Market**; users can also import local ZIP packages without network access.
+- **Audio**: 16 kHz, mono, signed PCM16. Recording has no fixed length limit; the no-segment fallback decodes only the latest 30 seconds.
+- **ASR**: Silero VAD probabilities every 512 samples drive a local endpoint state machine; each completed segment is decoded offline. Segments are committed after pauses (about 700 ms by default), not word by word. Supported families: `SENSE_VOICE`, `PARAFORMER`, `WHISPER`, `FUNASR_NANO`, `QWEN3_ASR`.
+- **Network**: recognition is 100% on-device. The `INTERNET` permission is used only for model downloads the user starts in **Settings → Model Market**. Audio and transcripts are never uploaded.
+- **ABI / Android**: `arm64-v8a` only; `minSdk 28`, `targetSdk 36`.
 
 See [docs/architecture.md](docs/architecture.md) for lifecycle and resource details.
 
-## Supported languages
+## Model management
 
-The released upstream SenseVoiceSmall checkpoint supports speech recognition and language identification for:
+The bundled ASR model is the original [FunAudioLLM SenseVoiceSmall](https://huggingface.co/FunAudioLLM/SenseVoiceSmall) `2024-07-17` standard CPU INT8 archive, licensed under the [FunASR Model Open Source License Agreement v1.1](https://github.com/modelscope/FunASR/blob/main/MODEL_LICENSE). The bundled punctuation model is CT-Transformer zh-en INT8.
 
-| Language | Code |
-|---|---|
-| Mandarin Chinese | `zh` |
-| Cantonese | `yue` |
-| English | `en` |
-| Japanese | `ja` |
-| Korean | `ko` |
+In **Settings → Model Market** the app offers directly downloadable models:
 
-Upstream also exposes `auto` for language identification and `nospeech` as a control option. The app bundles the original multilingual `2024-07-17` SenseVoiceSmall checkpoint for this five-language list. The app defaults to automatic language identification (`auto`), and its launcher settings page can select `auto`, `zh`, `yue`, `en`, `ja`, or `ko`. The Android voice-IME subtype remains `zh_CN` for Fcitx5 discovery and does not restrict the recognizer setting.
+| Model | Languages | Notes |
+|---|---|---|
+| SenseVoice Small 2025-09-09 | zh, yue, en, ja, ko | Newer multilingual SenseVoice checkpoint |
+| Paraformer zh (2025-10-07) | zh | Smaller Mandarin model |
+| Paraformer zh + yue + en | zh, yue, en | Trilingual Mandarin, Cantonese, English |
+| Whisper Tiny multilingual | 90+ languages | Small and fast, MIT licensed |
+| Whisper Small multilingual | 90+ languages | Higher accuracy, MIT licensed |
+| FunASR Nano 2025-12 | zh dialects/accents, en, ja | About 1 GB, includes Qwen3-0.6B tokenizer files |
 
-## Requirements
+Each model card shows size, source URL, languages, and license before download. Model files are verified against pinned SHA-256 checksums and stored in app-private storage. Models can be switched or deleted in the same screen. Downloaded and imported models use the same manifest format; see [docs/model-packages.md](docs/model-packages.md) for local ZIP import details.
+
+## Build
+
+Requirements:
 
 - JBR 25.0.2 (the Android bytecode target remains JVM 17)
-- Gradle Wrapper 9.5.0
-- Android Gradle Plugin 9.3.2
+- Gradle Wrapper 9.5.0, Android Gradle Plugin 9.3.2
 - Android SDK platform 36 and Build Tools 36.0.0
-- Android `arm64-v8a` device
-- ADB for installation and diagnostics
+- An `arm64-v8a` Android device (API 28+) and ADB
 
-Use JBR 25.0.2 as the Gradle JVM in IntelliJ IDEA and for command-line builds.
-
-## Prepare fixed local ASR dependencies
-
-Gradle resolves sherpa-onnx `v1.13.8` from [JitPack](https://k2-fsa.github.io/sherpa/onnx/java-api/anroid-java.html) at build time. Models and tokens are deliberately not tracked in Git. Review [third-party terms](THIRD_PARTY_NOTICES.md), then prepare the exact pinned model artifacts before building:
+Prepare pinned model inputs (models and tokens are not tracked in Git, and are copied into ignored directories after SHA-256 verification):
 
 ```bash
 ./scripts/prepare-local-asr.sh
+./scripts/prepare-local-punctuation.sh
+./scripts/prepare-legal-assets.sh
 ```
 
-The script downloads only local model inputs and verifies all hashes before copying them into ignored directories:
+Build and test:
+
+```bash
+export JAVA_HOME="/path/to/jbr-25.0.2"
+export ANDROID_SDK_ROOT="/path/to/Android/Sdk"
+export ANDROID_HOME="$ANDROID_SDK_ROOT"
+
+./gradlew --no-daemon test lintDebug assembleDebug assembleRelease
+```
+
+Debug APK: `app/build/outputs/apk/debug/app-debug.apk`.
+
+Standalone signed release APK with models bundled inside (the same build used by GitHub Releases):
+
+```bash
+./gradlew --no-daemon test lintRelease assembleRelease -PbundleModelsInRelease=true
+```
+
+Pinned local model hashes (verified by `scripts/prepare-local-asr.sh`):
 
 | Artifact | Pinned version | SHA-256 |
 |---|---|---|
@@ -93,110 +107,61 @@ The script downloads only local model inputs and verifies all hashes before copy
 | `tokens.txt` | `2024-07-17` | `f449eb28dc567533d7fa59be34e2abca8784f771850c78a47fb731a31429a1dc` |
 | Silero VAD | `silero_vad.onnx` | `9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6` |
 
-The app pins sherpa-onnx [`v1.13.8`](https://github.com/k2-fsa/sherpa-onnx/releases/tag/v1.13.8) from JitPack. Newer sherpa-onnx releases exist; upgrading requires a separate model and device regression pass. The bundled model uses the `2024-07-17` standard CPU INT8 archive of the original [FunAudioLLM SenseVoiceSmall](https://huggingface.co/FunAudioLLM/SenseVoiceSmall) multilingual checkpoint (zh, yue, en, ja, ko), licensed under the [FunASR Model Open Source License Agreement v1.1](https://github.com/modelscope/FunASR/blob/main/MODEL_LICENSE). It replaces the earlier Cantonese fine-tune that caused uppercase-only English output.
-
-Model post-processing keeps ASR-native English casing and ITN punctuation for English (single Latin words never get a forced trailing period), runs CT-Transformer punctuation restoration on Chinese and mixed Chinese-English text (with example correction rule `time out=>timeout` for common split terms), and applies user replacement rules when automatic correction is enabled.
-
-GitHub Releases publishes a standalone release APK with models bundled inside (`-PbundleModelsInRelease=true`), so no Play asset pack or model download is needed at first launch. Default local release builds keep using the install-time asset pack unless `-PbundleModelsInRelease=true` is passed.
-
-## Build
-
-```bash
-export JAVA_HOME="/path/to/jbr-25.0.2"
-export ANDROID_SDK_ROOT="/path/to/Android/Sdk"
-export ANDROID_HOME="$ANDROID_SDK_ROOT"
-
-./scripts/prepare-local-asr.sh
-./gradlew --no-daemon test lintDebug assembleDebug assembleRelease
-```
-
-Debug APK:
-
-```text
-app/build/outputs/apk/debug/app-debug.apk
-```
-
-`assembleRelease` creates an unsigned local release build. Public binary distribution is intentionally disabled in CI until the model and native-runtime notice requirements are complete.
-
 ## Install and enable
 
 ```bash
-adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb install -r Fcitx5-Voice-0.4.1-arm64-v8a.apk
 adb shell ime enable org.fcitx.fcitx5.android.voice/.VoiceInputMethodService
+adb shell ime set org.fcitx.fcitx5.android.voice/.VoiceInputMethodService
 ```
 
-Grant microphone permission from the launcher permission screen or when prompted. Then enable the IME in Android keyboard settings if required.
+Grant microphone permission, then enable the IME in Android keyboard settings if required. To use the voice button inside Fcitx5: open Fcitx5 Android settings, enable **Show voice input button**, and open a non-password text field.
+
+The voice panel supports tap-to-start/tap-to-stop or hold-to-talk. The top-left keyboard button returns to the previous IME (or opens the IME picker when there is no previous IME); the top-right backspace button deletes the selection or the previous character.
 
 ## Settings
 
-Open **Fcitx5 Voice** from the Android launcher. The settings page provides:
+Open **Fcitx5 Voice** from the launcher. The settings page provides:
 
-- recognition model: bundled SenseVoice or an imported model, with import and uninstall actions;
-- automatic punctuation;
-- inverse text normalization (ITN) for written-form numbers and similar text;
-- auto-correction and custom `from=>to` replacement rules;
-- recognition language: automatic, Mandarin, Cantonese, English, Japanese, or Korean;
-- three voice-activity sensitivity presets;
-- endpoint silence of 0.5, 0.7, 1.0, or 1.5 seconds;
-- microphone permission status and request action.
+- model selection, model import (ZIP), model install/uninstall, and the **Model Market** entry;
+- punctuation mode (`smart`, `auto`, `off`), automatic punctuation, and ITN;
+- auto-correction switch with editable `from=>to` replacement rules;
+- recognition language (auto, Mandarin, Cantonese, English, Japanese, Korean);
+- capitalization mode (`as_spoken`, `sentence`, `lowercase`, `uppercase`);
+- inference provider (`cpu`, `qnn`, `nnapi`) and thread count;
+- VAD sensitivity, endpoint silence, and microphone permission status;
+- debug mode switch, save-audio option, and the debug session viewer.
 
-Settings are stored in app-private preferences. They are applied by safely rebuilding the local recognizer the next time the voice input panel opens; no network access is involved.
-
-## Enable Fcitx5 voice input
-
-1. Open Fcitx5 Android settings.
-2. Enable **显示语音输入按钮**.
-3. Select **Fcitx5 Voice** as the voice input method if the preference is shown.
-4. Open a non-password text field and tap the Fcitx5 voice button.
-
-The voice panel supports:
-
-- tap microphone to start, tap again to stop;
-- hold microphone to record, release to stop;
-- while recording, a speech segment is recognized and inserted after the configured endpoint silence (about 700 ms by default); recording then continues for the next segment;
-- top-left keyboard icon to return to the previous IME (or open the IME picker when Android has no previous-IME history);
-- top-right backspace icon to delete the current selection or previous character.
-
-## Model installation
-
-The pinned SenseVoice, token, and VAD files live in the `sensevoice_models` install-time Play Asset Delivery pack. Debug APKs still include the same files from that pack directory. On first use they are copied through a staging directory into app-private storage, verified against fixed SHA-256 values, atomically installed, and marked read-only. A missing or modified file prevents ASR initialization and produces a visible error instead of falling back to a network service.
-
-The bundled punctuation model is `models/punctuation/model.int8.onnx` (CT-Transformer zh-en INT8). To use a different ASR model, build a local ZIP package with `manifest.json` and import it from **识别模型 → 导入模型包（ZIP）**. See [docs/model-packages.md](docs/model-packages.md) for the manifest schema, required file roles, checksum rules, and the `scripts/package-model.py` helper. Imported models are stored in app-private storage and verified again when loaded; the app does not download models at runtime.
+Settings are stored in app-private preferences and applied by rebuilding the recognizer the next time the voice panel opens (no network involved).
 
 ## Offline guarantee
 
 - `INTERNET` is used solely for user-initiated model market downloads; no audio or transcripts are ever uploaded.
-- No HTTP, WebSocket, telemetry, cloud ASR, or runtime model download path.
-- Audio remains in bounded in-memory VAD and 30-second fallback buffers and is discarded after recognition.
-- Transcripts are committed only to the active Android `InputConnection` and are not logged verbatim.
+- No telemetry, cloud ASR, or background network access exists.
+- Audio stays in bounded in-memory VAD and 30-second fallback buffers and is discarded after recognition, unless the user enables debug recording.
+- Debug recordings are stored only in app-private storage (`filesDir/debug_recordings/`), off by default, and never uploaded.
+- Transcripts are committed only to the active Android `InputConnection`.
+
+More details: [PRIVACY.md](PRIVACY.md) and [app/src/main/assets/legal/privacy_policy.txt](app/src/main/assets/legal/privacy_policy.txt).
 
 ## Known limitations
 
-- The development APK is large because it embeds the roughly 228 MiB INT8 model plus the punctuation model.
-- Automatic language identification is the default. Automatic and explicit five-language modes are available in settings, but recognition quality depends on the selected model.
-- SenseVoice remains an offline model: there are no word-by-word partial results or composing text. Incremental commits occur only after VAD finds a speech endpoint.
-- VAD minimum speech (about 256 ms), pre-roll (about 224 ms), and maximum segment (15 seconds) remain fixed. Sensitivity and endpoint silence are configurable. If VAD produces no segment, explicit stop falls back to one full-recording decode so captured speech is not lost.
-- Imported models run on CPU with one thread and greedy decoding; NPU acceleration and ASR hotword biasing are not implemented. Auto-correction is rule-based and configurable, not an LLM rewrite.
+- The APK is large because it embeds the ASR model (about 238 MB) plus the punctuation model.
+- SenseVoice is a segmented offline model: there are no word-by-word partial results or composing text. Incremental commits happen only after VAD detects a speech endpoint (default silence about 700 ms; configuring shorter endpoint silence reduces latency).
+- VAD minimum speech (about 256 ms), pre-roll (about 224 ms), and maximum segment (15 seconds) are fixed. If VAD produces no segment, explicit stop falls back to decoding the full recording once.
+- Standard ONNX models cannot use QNN in this APK: QNN needs a precompiled context binary and QNN system libraries (`libQnnHtp.so`, `libQnnSystem.so`) that are not present in the AAR, so the app falls back to CPU. NNAPI is available but measured slower than CPU on a OnePlus 13 (CPU ~155–166 ms vs NNAPI ~369 ms for the same 5.6 s clip). There is no GPU provider.
+- Debug recording is a troubleshooting tool; it records session audio and recognition text locally when explicitly enabled.
 - Only `arm64-v8a` is packaged.
-- Public binary release still requires the documented legal, signing, package-inspection, and manual-device gates.
 
-## Google Play release
+## Release workflow
 
-Store listing copy, graphics, and upload steps live in [`docs/google-play-listing.md`](docs/google-play-listing.md). Build a signed AAB with:
-
-```bash
-./scripts/create-upload-keystore.sh   # once before the first release
-./scripts/package-release.sh
-./scripts/verify-release-package.sh   # permission and ABI inspection
-```
-
-Upload `app/build/outputs/bundle/release/app-release.aab`. Complete the manual device matrix in [`docs/manual-test.md`](docs/manual-test.md) before publishing. See **Closed testing (Alpha)** at the top for the install links.
+Pushing a tag matching `v*` (or manually running the `Release` workflow) runs tests, lint, and `assembleRelease -PbundleModelsInRelease=true` with GitHub Secrets for signing, then publishes the APK to GitHub Releases. See [.github/workflows/release.yml](.github/workflows/release.yml) and [docs/release-checklist.md](docs/release-checklist.md).
 
 ## License and upstream attribution
 
-Fcitx5 Voice is a fork and derivative work of [**Fcitx5 SenseVoice**](https://github.com/stormrise/fcitx5-sensevoice) (Copyright 2026 stormrise, licensed under Apache-2.0). It adds custom model import, punctuation restoration, and user correction rules, and renames the application package to `org.fcitx.fcitx5.android.voice`.
+Fcitx5 Voice is a fork and derivative work of [**Fcitx5 SenseVoice**](https://github.com/stormrise/fcitx5-sensevoice) (Copyright 2026 stormrise, licensed under Apache-2.0). It adds model market downloads, model import, punctuation restoration, post-processing modes, debug recording, and renames the application package to `org.fcitx.fcitx5.android.voice`.
 
-Original source and documentation are licensed under the [Apache License 2.0](LICENSE), copyright 2026 stormrise. All original copyright notices, [`NOTICE`](NOTICE), and third-party attributions for `sherpa-onnx`, ONNX Runtime, Silero VAD, and bundled speech models are preserved in full. Third-party runtimes and models are not relicensed; see [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
+Original source and documentation are licensed under the [Apache License 2.0](LICENSE), copyright 2026 stormrise. All original copyright notices, [NOTICE](NOTICE), and third-party attributions for `sherpa-onnx`, ONNX Runtime, Silero VAD, and bundled speech models are preserved in full. Third-party runtimes and models are not relicensed; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 The launcher icon uses original vector artwork. Product names and marks belong to their respective owners; Apache-2.0 grants no trademark rights.
 

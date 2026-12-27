@@ -119,7 +119,7 @@ class TextPostProcessingTest {
     @Test
     fun singleEnglishWordDoesNotGetForcedPeriod() {
         val fake = FakePunctuation { "$it。" }
-        val processor = TextPostProcessor(fake, AsrSettings())
+        val processor = TextPostProcessor(fake, AsrSettings(punctuationMode = PunctuationMode.SMART))
         assertEquals("Hello", processor.process("Hello."))
         assertEquals("Python", processor.process("Python."))
         assertEquals(0, fake.calls)
@@ -128,17 +128,20 @@ class TextPostProcessingTest {
     @Test
     fun englishSentenceKeepsAsrPunctuationAndCasing() {
         val fake = FakePunctuation { "$it。" }
-        val processor = TextPostProcessor(fake, AsrSettings())
+        val processor = TextPostProcessor(fake, AsrSettings(punctuationMode = PunctuationMode.SMART))
         val sentence = "The tribal chieftain called for the boy and presented him with 50 pieces of code."
-        assertEquals(sentence, processor.process(sentence))
+        assertEquals(
+            "The tribal chieftain called for the boy and presented him with 50 pieces of code",
+            processor.process(sentence),
+        )
         assertEquals(0, fake.calls)
     }
 
     @Test
     fun longUnpunctuatedEnglishUsesEnglishPunctuationMarks() {
         val fake = FakePunctuation { "hello world，this is a test。" }
-        val processor = TextPostProcessor(fake, AsrSettings())
-        assertEquals("hello world, this is a test.", processor.process("hello world this is a test"))
+        val processor = TextPostProcessor(fake, AsrSettings(punctuationMode = PunctuationMode.SMART))
+        assertEquals("hello world, this is a test", processor.process("hello world this is a test"))
         assertEquals(1, fake.calls)
         assertEquals("hello, world.", TextNormalizer.toEnglishPunctuation("hello，world。"))
     }
@@ -146,12 +149,41 @@ class TextPostProcessingTest {
     @Test
     fun chineseAndMixedSpeechUsePunctuationModelAndSpacing() {
         val fake = FakePunctuation { "帮我把这个python函数改成异步的，顺便检查一下API的timeout设置。" }
-        val processor = TextPostProcessor(fake, AsrSettings())
+        val processor = TextPostProcessor(fake, AsrSettings(punctuationMode = PunctuationMode.SMART))
         assertEquals(
-            "帮我把这个 python 函数改成异步的，顺便检查一下 API 的 timeout 设置。",
+            "帮我把这个 python 函数改成异步的，顺便检查一下 API 的 timeout 设置",
             processor.process("帮我把这个python函数改成异步的，顺便检查一下API的time out设置。"),
         )
         assertEquals(1, fake.calls)
+    }
+
+    @Test
+    fun defaultKeepModePreservesPunctuationWithoutTrailingPeriod() {
+        val fake = FakePunctuation { "$it。" }
+        val settings = AsrSettings()
+        assertEquals(PunctuationMode.KEEP, settings.punctuationMode)
+        assertEquals(PunctuationMode.KEEP, settings.effectivePunctuationMode)
+        val processor = TextPostProcessor(fake, settings)
+        assertEquals("你好，世界。今天天气很好", processor.process("你好，世界。今天天气很好。"))
+        assertEquals("真的吗？", processor.process("真的吗？"))
+        assertEquals("Hello", processor.process("Hello."))
+        assertEquals(0, fake.calls)
+    }
+
+    @Test
+    fun legacyMemoryLexiconEntriesMergeIntoCorrectionRules() {
+        val settings = AsrSettings.fromStoredValues(
+            languageCode = "auto",
+            useInverseTextNormalization = true,
+            vadThreshold = 0.25f,
+            vadMinSilenceSeconds = 0.7f,
+            correctionRules = "open spec=>OpenSpec",
+            memoryLexicon = "open spec=>OpenSpec\nfoo=>bar",
+        )
+        assertEquals(
+            listOf(CorrectionRule("open spec", "OpenSpec"), CorrectionRule("foo", "bar")),
+            settings.correctionRules,
+        )
     }
 
     @Test

@@ -46,10 +46,21 @@ class ModelSelfTestActivity : Activity() {
                     usePunctuation = punctCode != "off",
                     provider = provider,
                 )
-                val punct = if (settings.effectivePunctuationMode != PunctuationMode.OFF) {
-                    PunctuationProcessor(manager.punctuationModel().files.getValue("model"))
+                val mode = settings.effectivePunctuationMode
+                val punct = if (mode == PunctuationMode.AUTO || mode == PunctuationMode.SMART) {
+                    val punctuationModel = manager.punctuationModel()
+                    PunctuationProcessor(
+                        punctuationModel.files.getValue("model"),
+                        punctuationModel.assetRoot?.let { assets },
+                    )
                 } else null
-                val engine = SherpaAsrEngine(resolved, settings, punct, applicationInfo.nativeLibraryDir)
+                val engine = SherpaAsrEngine(
+                    resolved,
+                    settings,
+                    punct,
+                    applicationInfo.nativeLibraryDir,
+                    assets,
+                )
                 engine.init()
                 try {
                     val start = SystemClock.elapsedRealtime()

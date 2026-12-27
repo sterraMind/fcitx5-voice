@@ -26,6 +26,10 @@ android {
     namespace = "org.fcitx.fcitx5.android.voice"
     compileSdk = 36
 
+    buildFeatures {
+        buildConfig = true
+    }
+
     defaultConfig {
         applicationId = "org.fcitx.fcitx5.android.voice"
         minSdk = 28

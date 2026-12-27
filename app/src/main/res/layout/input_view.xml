@@ -41,6 +41,32 @@
             android:padding="12dp"
             android:src="@drawable/ic_enter"/>
 
+    <!-- Bottom-left corner: opens the voice input settings screen. -->
+    <ImageButton
+            android:id="@+id/settings_button"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_gravity="bottom|start"
+            android:layout_marginStart="16dp"
+            android:layout_marginBottom="16dp"
+            android:background="@drawable/icon_button_background"
+            android:contentDescription="@string/voice_settings"
+            android:padding="12dp"
+            android:src="@drawable/ic_settings"/>
+
+    <!-- Bottom-right corner: turns the last committed voice segment back into editable composing text. -->
+    <ImageButton
+            android:id="@+id/fix"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_gravity="bottom|end"
+            android:layout_marginEnd="16dp"
+            android:layout_marginBottom="16dp"
+            android:background="@drawable/icon_button_background"
+            android:contentDescription="@string/fix_last_segment"
+            android:padding="12dp"
+            android:src="@drawable/ic_edit"/>
+
     <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

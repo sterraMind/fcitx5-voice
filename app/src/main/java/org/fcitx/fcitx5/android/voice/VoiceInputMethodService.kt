@@ -20,6 +20,7 @@ import android.view.View
 import android.view.ViewConfiguration
 import android.view.animation.LinearInterpolator
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputMethodManager
 import android.widget.ImageButton
 import androidx.core.content.ContextCompat
@@ -62,9 +63,22 @@ class VoiceInputMethodService : InputMethodService() {
     private var longPressTriggered = false
     private var deletePressed = false
     private var deleteRepeating = false
+    private var fixButton: ImageButton? = null
+    private var fixingSegment = false
+    private val committedTracker = CommittedSegmentTracker()
+
+    /**
+     * 已初始化识别引擎的 LRU 缓存（上限 2 个）：切回用过的模型时直接复用，不必重新加载 ONNX。
+     * 淘汰/清空时由 [RecognizerCache] 回调 [SherpaAsrEngine.release] 归还内存。
+     */
+    private val engineCache = RecognizerCache<SherpaAsrEngine>(
+        capacity = 2,
+        loader = { error("engines are built explicitly in initializeAsr") },
+        onEvict = { it.release() },
+    )
 
     private val longPressRunnable = Runnable {
-        if (microphonePressed && recorder.state in setOf(AudioRecorderState.IDLE, AudioRecorderState.ERROR)) {
+        if (microphonePressed && recorder().state in setOf(AudioRecorderState.IDLE, AudioRecorderState.ERROR)) {
             if (beginRecording()) {
                 longPressTriggered = true
                 Log.i(TAG, "MIC_GESTURE mode=hold action=start")
@@ -92,11 +106,37 @@ class VoiceInputMethodService : InputMethodService() {
     @Volatile
     private var asrEngine: AsrEngine? = null
 
-    private val recorder by lazy {
-        PcmAudioRecorder(
-            onStateChanged = { state -> postToMain { onRecorderStateChanged(state) } },
-            onError = { error -> postToMain { showRecorderError(error) } },
-        )
+    @Volatile
+    private var recorderInstance: AudioRecorder? = null
+
+    @Volatile
+    private var recorderSettings: AsrSettings? = null
+
+    private fun recorder(): AudioRecorder {
+        recorderInstance?.let { return it }
+        val settings = AppSettings(this).load()
+        return buildRecorder(settings).also {
+            recorderInstance = it
+            recorderSettings = settings
+        }
+    }
+
+    private fun buildRecorder(settings: AsrSettings): AudioRecorder = PcmAudioRecorder(
+        onStateChanged = { state -> postToMain { onRecorderStateChanged(state) } },
+        onError = { error -> postToMain { showRecorderError(error) } },
+        audioSource = settings.audioSource,
+        echoCancellation = settings.echoCancellation,
+    )
+
+    private fun reloadRecorderIfAudioSettingsChanged(settings: AsrSettings) {
+        val current = recorderInstance ?: return
+        val loaded = recorderSettings ?: return
+        if (loaded.audioSource == settings.audioSource && loaded.echoCancellation == settings.echoCancellation) return
+        if (current.state != AudioRecorderState.IDLE) return
+        current.release()
+        recorderInstance = buildRecorder(settings)
+        recorderSettings = settings
+        Log.i(TAG, "RECORDER_REBUILT source=${settings.audioSource.code} aec=${settings.echoCancellation}")
     }
 
     // The service's own resources are frozen at creation, so a language or theme change in Settings
@@ -106,6 +146,13 @@ class VoiceInputMethodService : InputMethodService() {
 
     @Volatile
     private var debugRecorder: DebugRecorder? = null
+    @Volatile
+    private var llmProvider: LLMProvider? = null
+
+    private fun refineWithLlm(text: String): String {
+        val provider = llmProvider ?: return text
+        return provider.refine(text)
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -122,8 +169,10 @@ class VoiceInputMethodService : InputMethodService() {
         refreshInputViewIfUiChanged()
         inputSession++
         inputViewActive = true
+        committedTracker.reset()
+        fixingSegment = false
         reloadAsrIfSettingsChanged()
-        if (::statusView.isInitialized && recorder.state == AudioRecorderState.IDLE && !recordingSessionActive) {
+        if (::statusView.isInitialized && recorder().state == AudioRecorderState.IDLE && !recordingSessionActive) {
             renderIdleState()
         }
     }
@@ -138,7 +187,7 @@ class VoiceInputMethodService : InputMethodService() {
         val uiLanguage = currentUiLanguage(this)
         val nightMode = uiContext().resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
         if (loadedUiLanguage == uiLanguage && loadedNightMode == nightMode) return
-        if (recorder.state != AudioRecorderState.IDLE || recordingSessionActive) return
+        if (recorder().state != AudioRecorderState.IDLE || recordingSessionActive) return
         loadedUiLanguage = uiLanguage
         loadedNightMode = nightMode
         if (::statusView.isInitialized) setInputView(inflateInputView())
@@ -167,6 +216,12 @@ class VoiceInputMethodService : InputMethodService() {
                 setOnTouchListener(::onMicrophoneTouch)
             }
             view.findViewById<ImageButton>(R.id.enter).setOnClickListener { sendEnterOrEditorAction() }
+            fixButton = view.findViewById<ImageButton>(R.id.fix).apply {
+                setOnClickListener { fixLastSegment() }
+            }
+            view.findViewById<ImageButton>(R.id.settings_button).setOnClickListener {
+                startActivity(Intent(this, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
             renderIdleState()
         }
 
@@ -178,7 +233,9 @@ class VoiceInputMethodService : InputMethodService() {
         recordingCancelled = false
         stopDeleteRepeat()
         stopSheen()
-        recorder.stop()
+        committedTracker.reset()
+        fixingSegment = false
+        recorder().stop()
         resetAsr()
         super.onFinishInputView(finishingInput)
     }
@@ -187,9 +244,9 @@ class VoiceInputMethodService : InputMethodService() {
         destroyed = true
         debugRecorder?.finish((System.currentTimeMillis() - recordingStartedAtMs).coerceAtLeast(0L))
         debugRecorder = null
-        recorder.release()
+        recorder().release()
         asrExecutor.execute {
-            asrEngine?.release()
+            engineCache.release()
             asrEngine = null
         }
         asrExecutor.shutdown()
@@ -198,11 +255,19 @@ class VoiceInputMethodService : InputMethodService() {
         super.onDestroy()
     }
 
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
+            val keepModelId = loadedAsrSettings?.modelId ?: ""
+            asrExecutor.execute { engineCache.releaseExcept(keepModelId) }
+        }
+    }
+
     private fun toggleRecording() {
-        when (recorder.state) {
+        when (recorder().state) {
             AudioRecorderState.STARTING,
             AudioRecorderState.RECORDING,
-                -> recorder.stop()
+                -> recorder().stop()
 
             AudioRecorderState.IDLE,
             AudioRecorderState.ERROR,
@@ -221,7 +286,7 @@ class VoiceInputMethodService : InputMethodService() {
             openPermissionActivity()
             return false
         }
-        if (recorder.state !in setOf(AudioRecorderState.IDLE, AudioRecorderState.ERROR)) return false
+        if (recorder().state !in setOf(AudioRecorderState.IDLE, AudioRecorderState.ERROR)) return false
         startRecording()
         return true
     }
@@ -232,7 +297,7 @@ class VoiceInputMethodService : InputMethodService() {
             MotionEvent.ACTION_DOWN -> {
                 microphonePressed = true
                 longPressTriggered = false
-                if (recorder.state in setOf(AudioRecorderState.IDLE, AudioRecorderState.ERROR)) {
+                if (recorder().state in setOf(AudioRecorderState.IDLE, AudioRecorderState.ERROR)) {
                     mainHandler.postDelayed(longPressRunnable, ViewConfiguration.getLongPressTimeout().toLong())
                 }
                 return true
@@ -242,9 +307,9 @@ class VoiceInputMethodService : InputMethodService() {
                 microphonePressed = false
                 mainHandler.removeCallbacks(longPressRunnable)
                 if (longPressTriggered) {
-                    if (recorder.state in setOf(AudioRecorderState.STARTING, AudioRecorderState.RECORDING)) {
+                    if (recorder().state in setOf(AudioRecorderState.STARTING, AudioRecorderState.RECORDING)) {
                         Log.i(TAG, "MIC_GESTURE mode=hold action=stop")
-                        recorder.stop()
+                        recorder().stop()
                     }
                 } else {
                     Log.i(TAG, "MIC_GESTURE mode=toggle action=click")
@@ -336,14 +401,21 @@ class VoiceInputMethodService : InputMethodService() {
         recordingStartedAtMs = System.currentTimeMillis()
         val settings = loadedAsrSettings ?: AppSettings(this).load()
         debugRecorder = if (settings.debugModeEnabled) DebugRecorder(applicationContext, settings) else null
+        val llm = AppSettings(this).loadLlmSettings()
+        llmProvider = if (llm.enabled && llm.baseUrl.isNotBlank() && llm.model.isNotBlank()) {
+            OpenAiCompatibleLLMProvider(llm.baseUrl, llm.apiKey, llm.model)
+        } else {
+            null
+        }
         Log.i(TAG, "RECORD_START sampleRate=$SAMPLE_RATE channel=mono encoding=pcm16")
-        recorder.start { samples ->
+        recorder().start { samples ->
             capturedSamples += samples.size
             debugRecorder?.appendAudio(samples)
             executeAsr {
                 try {
-                    engine.acceptAudio(samples).forEach { text ->
-                        debugRecorder?.recordSegment(text, text)
+                    engine.acceptAudio(samples).forEach { rawText ->
+                        val text = refineWithLlm(rawText)
+                        debugRecorder?.recordSegment(rawText, text)
                         postToMain { commitSegment(text, recognitionInputSession, generation) }
                     }
                 } catch (error: Throwable) {
@@ -352,7 +424,7 @@ class VoiceInputMethodService : InputMethodService() {
             }
             val audioLevels = pcmAudioLevels(samples)
             postToMain {
-                if (inputViewActive && recorder.state == AudioRecorderState.RECORDING && viewsInitialized()) {
+                if (inputViewActive && recorder().state == AudioRecorderState.RECORDING && viewsInitialized()) {
                     voiceWaveView.setAudioLevels(audioLevels)
                 }
             }
@@ -466,7 +538,7 @@ class VoiceInputMethodService : InputMethodService() {
         recordingCancelled = true
         recordingGeneration++
         Log.i(TAG, "RECORD_CANCEL")
-        recorder.stop()
+        recorder().stop()
     }
 
     private fun renderCancelledState() {
@@ -478,6 +550,7 @@ class VoiceInputMethodService : InputMethodService() {
 
     private fun reloadAsrIfSettingsChanged() {
         val settings = AppSettings(this).load()
+        reloadRecorderIfAudioSettingsChanged(settings)
         if (settings != loadedAsrSettings) initializeAsr(settings)
     }
 
@@ -489,31 +562,56 @@ class VoiceInputMethodService : InputMethodService() {
         asrInitError = null
         if (::statusView.isInitialized) renderIdleState()
         asrExecutor.execute {
+            var cacheEntry: RecognizerCache.Entry<SherpaAsrEngine>? = null
             try {
                 val modelManager = ModelManager(this)
                 val resolvedModel = modelManager.resolve(settings.modelId)
-                val punctuation = if (settings.effectivePunctuationMode != PunctuationMode.OFF) {
-                    runCatching {
-                        val punctuationModel = modelManager.punctuationModel()
-                        PunctuationProcessor(punctuationModel.files.getValue("model"))
-                    }.onFailure { Log.w(TAG, "PUNCTUATION_UNAVAILABLE", it) }.getOrNull()
+                val entry = engineCache.get(settings.modelId)
+                cacheEntry = entry
+                val cached = entry.value
+                val engine: SherpaAsrEngine
+                if (entry.state == RecognizerCache.State.READY && cached != null && entry.meta == settings) {
+                    // 复用已初始化的引擎：模型切换/再次输入时跳过 ONNX 加载。
+                    engine = cached
+                    Log.i(TAG, "MODEL_INIT_REUSED modelId=${settings.modelId} loadMs=${entry.loadElapsedNanos / 1_000_000}")
                 } else {
-                    null
-                }
-                val engine = SherpaAsrEngine(
-                    resolvedModel,
-                    settings,
-                    punctuation,
-                    this@VoiceInputMethodService.applicationInfo.nativeLibraryDir,
-                )
-                engine.init()
-                if (destroyed || generation != asrInitializationGeneration) {
-                    engine.release()
-                    return@execute
+                    val startedNanos = System.nanoTime()
+                    val mode = settings.effectivePunctuationMode
+                    val punctuation = if (mode == PunctuationMode.AUTO || mode == PunctuationMode.SMART) {
+                        runCatching {
+                            val punctuationModel = modelManager.punctuationModel()
+                            PunctuationProcessor(
+                                punctuationModel.files.getValue("model"),
+                                punctuationModel.assetRoot?.let { assets },
+                            )
+                        }.onFailure { Log.w(TAG, "PUNCTUATION_UNAVAILABLE", it) }.getOrNull()
+                    } else {
+                        null
+                    }
+                    val built = SherpaAsrEngine(
+                        resolvedModel,
+                        settings,
+                        punctuation,
+                        this@VoiceInputMethodService.applicationInfo.nativeLibraryDir,
+                        assets,
+                    )
+                    built.init()
+                    if (destroyed || generation != asrInitializationGeneration) {
+                        built.release()
+                        if (entry.value == null) engineCache.markMissing(entry, "initialization_cancelled")
+                        return@execute
+                    }
+                    entry.meta = settings
+                    engineCache.markReady(entry, built, System.nanoTime() - startedNanos)
+                    engine = built
+                    Log.i(TAG, "MODEL_INIT_LOADED modelId=${settings.modelId} loadMs=${(System.nanoTime() - startedNanos) / 1_000_000}")
                 }
                 val previousEngine = asrEngine
                 asrEngine = engine
-                previousEngine?.release()
+                // 旧引擎保留在 LRU 缓存中（被淘汰时由 onEvict 释放），这里不再直接 release。
+                if (previousEngine !== null && previousEngine !== engine && cacheEntry?.value == null) {
+                    previousEngine.release()
+                }
                 postToMain {
                     if (generation != asrInitializationGeneration) return@postToMain
                     asrInitializing = false
@@ -521,6 +619,9 @@ class VoiceInputMethodService : InputMethodService() {
                     renderIdleState()
                 }
             } catch (error: Throwable) {
+                cacheEntry?.let {
+                    if (it.value == null) engineCache.markMissing(it, error.message ?: error.javaClass.simpleName)
+                }
                 Log.e(TAG, "MODEL_INIT_FAILED", error)
                 postToMain {
                     if (generation != asrInitializationGeneration) return@postToMain
@@ -552,11 +653,15 @@ class VoiceInputMethodService : InputMethodService() {
                 val results = engine.finish()
                 val recorder = debugRecorder
                 debugRecorder = null
-                results.forEach { text -> recorder?.recordSegment(text, text) }
+                val refined = results.map { rawText ->
+                    val text = refineWithLlm(rawText)
+                    recorder?.recordSegment(rawText, text)
+                    text
+                }
                 recorder?.finish((System.currentTimeMillis() - recordingStartedAtMs).coerceAtLeast(0L))
                 postToMain {
                     if (generation != recordingGeneration) return@postToMain
-                    results.forEach { text -> commitSegment(text, recognitionInputSession, generation) }
+                    refined.forEach { text -> commitSegment(text, recognitionInputSession, generation) }
                     if (recognizedSegments == 0) {
                         voiceState = VoiceState.RESULT
                         showStatus(text(R.string.status_empty_result), text(R.string.status_empty_result_hint))
@@ -595,9 +700,57 @@ class VoiceInputMethodService : InputMethodService() {
             .getOrDefault(false)
         if (committed) {
             committedSegments++
+            committedTracker.record(text)
+            fixingSegment = false
             Log.i(TAG, "COMMIT_SUCCESS textLength=${text.length}")
         } else {
             Log.w(TAG, "COMMIT_FAILED reason=rejected textLength=${text.length}")
+            showStatus(text(R.string.status_result_not_committed), text(R.string.status_result_not_committed_hint))
+        }
+    }
+
+    /**
+     * 修正入口：把上一段已提交的语音结果转成可编辑的组合文本（composing text）。
+     * 再次点击则 finishComposingText 落字；失焦/会话切换时 tracker 已重置。
+     */
+    private fun fixLastSegment() {
+        val inputConnection = currentInputConnection ?: return
+        if (!inputViewActive) return
+        if (fixingSegment) {
+            inputConnection.finishComposingText()
+            fixingSegment = false
+            Log.i(TAG, "FIX_FINISH")
+            return
+        }
+        val segment = committedTracker.lastSegment()
+        if (segment.isNullOrEmpty()) {
+            Log.i(TAG, "FIX_IGNORED reason=no_segment")
+            return
+        }
+        val extracted = runCatching { inputConnection.getExtractedText(ExtractedTextRequest(), 0) }.getOrNull()
+        if (extracted == null) {
+            Log.w(TAG, "FIX_FAILED reason=no_extracted_text")
+            return
+        }
+        val end = extracted.selectionEnd
+        val start = end - segment.length
+        if (start < 0) {
+            Log.w(TAG, "FIX_FAILED reason=offset_out_of_range end=$end length=${segment.length}")
+            return
+        }
+        val started = runCatching {
+            inputConnection.beginBatchEdit()
+            try {
+                inputConnection.setComposingRegion(start, end)
+                inputConnection.setComposingText(segment, 1)
+            } finally {
+                inputConnection.endBatchEdit()
+            }
+        }.onFailure { Log.e(TAG, "FIX_FAILED reason=exception", it) }.isSuccess
+        fixingSegment = started
+        if (started) {
+            Log.i(TAG, "FIX_START length=${segment.length}")
+        } else {
             showStatus(text(R.string.status_result_not_committed), text(R.string.status_result_not_committed_hint))
         }
     }
@@ -608,7 +761,7 @@ class VoiceInputMethodService : InputMethodService() {
             if (generation != recordingGeneration) return@postToMain
             recognizeWhenStopped = false
             recordingGeneration++
-            recorder.stop()
+            recorder().stop()
             resetAsr()
             voiceState = VoiceState.ERROR
             showStatus(

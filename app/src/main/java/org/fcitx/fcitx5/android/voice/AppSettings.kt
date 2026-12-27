@@ -2,6 +2,7 @@ package org.fcitx.fcitx5.android.voice
 
 import android.content.Context
 import android.content.res.Configuration
+import android.media.MediaRecorder
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.app.LocaleManagerCompat
 import androidx.core.os.LocaleListCompat
@@ -91,14 +92,25 @@ internal enum class RecognitionLanguage(val code: String) {
     }
 }
 
+internal enum class AudioSourceMode(val code: String, val source: Int) {
+    VOICE_RECOGNITION("voice_recognition", MediaRecorder.AudioSource.VOICE_RECOGNITION),
+    VOICE_COMMUNICATION("voice_communication", MediaRecorder.AudioSource.VOICE_COMMUNICATION);
+
+    companion object {
+        fun fromCode(code: String?): AudioSourceMode =
+            entries.firstOrNull { it.code == code } ?: VOICE_RECOGNITION
+    }
+}
+
 internal enum class PunctuationMode(val code: String) {
+    KEEP("keep"),
     AUTO("auto"),
     SMART("smart"),
     OFF("off");
 
     companion object {
         fun fromCode(code: String?): PunctuationMode =
-            entries.firstOrNull { it.code == code } ?: SMART
+            entries.firstOrNull { it.code == code } ?: KEEP
     }
 }
 
@@ -114,6 +126,18 @@ internal enum class CapitalizationMode(val code: String) {
     }
 }
 
+internal data class LlmSettings(
+    val enabled: Boolean = false,
+    val baseUrl: String = "",
+    val apiKey: String = "",
+    val model: String = "",
+) {
+    companion object {
+        const val DEFAULT_PROMPT =
+            "你是语音识别后处理助手。请修正错别字、同音字、语法和标点，保持原意，只输出修正后的文本，不要解释。"
+    }
+}
+
 internal data class AsrSettings(
     val language: RecognitionLanguage = RecognitionLanguage.AUTO,
     val useInverseTextNormalization: Boolean = true,
@@ -123,10 +147,12 @@ internal data class AsrSettings(
     val usePunctuation: Boolean = true,
     val useAutoCorrection: Boolean = true,
     val correctionRules: List<CorrectionRule> = emptyList(),
-    val punctuationMode: PunctuationMode = PunctuationMode.SMART,
+    val punctuationMode: PunctuationMode = PunctuationMode.KEEP,
     val capitalization: CapitalizationMode = CapitalizationMode.AS_SPOKEN,
     val provider: String = "cpu",
     val numThreads: Int = 2,
+    val audioSource: AudioSourceMode = AudioSourceMode.VOICE_RECOGNITION,
+    val echoCancellation: Boolean = true,
     val debugModeEnabled: Boolean = false,
     val debugSaveAudio: Boolean = true,
 ) {
@@ -147,10 +173,13 @@ internal data class AsrSettings(
             usePunctuation: Boolean = true,
             useAutoCorrection: Boolean = true,
             correctionRules: String? = "",
-            punctuationModeCode: String? = PunctuationMode.SMART.code,
+            memoryLexicon: String? = "",
+            punctuationModeCode: String? = PunctuationMode.KEEP.code,
             capitalizationCode: String? = CapitalizationMode.AS_SPOKEN.code,
             provider: String? = "cpu",
             numThreads: Int = 2,
+            audioSourceCode: String? = AudioSourceMode.VOICE_RECOGNITION.code,
+            echoCancellation: Boolean = true,
             debugModeEnabled: Boolean = false,
             debugSaveAudio: Boolean = true,
         ): AsrSettings = AsrSettings(
@@ -162,7 +191,11 @@ internal data class AsrSettings(
             modelId = modelId?.takeIf { it.isNotBlank() } ?: BundledModels.SENSE_VOICE.id,
             usePunctuation = usePunctuation,
             useAutoCorrection = useAutoCorrection,
-            correctionRules = correctionRules?.let(TextNormalizer::parseRules).orEmpty(),
+            // Legacy "memory lexicon" entries are merged into the single replacement-rule list.
+            correctionRules = (
+                correctionRules?.let(TextNormalizer::parseRules).orEmpty() +
+                    memoryLexicon?.let(TextNormalizer::parseRules).orEmpty()
+                ).distinct(),
             punctuationMode = PunctuationMode.fromCode(punctuationModeCode),
             capitalization = CapitalizationMode.fromCode(capitalizationCode),
             provider = when (provider) {
@@ -170,6 +203,8 @@ internal data class AsrSettings(
                 else -> "cpu"
             },
             numThreads = numThreads.coerceIn(1, 4),
+            audioSource = AudioSourceMode.fromCode(audioSourceCode),
+            echoCancellation = echoCancellation,
             debugModeEnabled = debugModeEnabled,
             debugSaveAudio = debugSaveAudio,
         )
@@ -198,13 +233,32 @@ internal class AppSettings(context: Context) {
         usePunctuation = preferences.getBoolean(KEY_USE_PUNCTUATION, true),
         useAutoCorrection = preferences.getBoolean(KEY_USE_AUTO_CORRECTION, true),
         correctionRules = preferences.getString(KEY_CORRECTION_RULES, ""),
-        punctuationModeCode = preferences.getString(KEY_PUNCTUATION_MODE, PunctuationMode.SMART.code),
+        memoryLexicon = preferences.getString(KEY_MEMORY_LEXICON, ""),
+        punctuationModeCode = preferences.getString(KEY_PUNCTUATION_MODE, PunctuationMode.KEEP.code),
         capitalizationCode = preferences.getString(KEY_CAPITALIZATION, CapitalizationMode.AS_SPOKEN.code),
         provider = preferences.getString(KEY_PROVIDER, "cpu"),
         numThreads = preferences.getInt(KEY_NUM_THREADS, 2),
+        audioSourceCode = preferences.getString(KEY_AUDIO_SOURCE, AudioSourceMode.VOICE_RECOGNITION.code),
+        echoCancellation = preferences.getBoolean(KEY_ECHO_CANCELLATION, true),
         debugModeEnabled = preferences.getBoolean(KEY_DEBUG_MODE, false),
         debugSaveAudio = preferences.getBoolean(KEY_DEBUG_SAVE_AUDIO, true),
     )
+
+    fun loadLlmSettings(): LlmSettings = LlmSettings(
+        enabled = preferences.getBoolean(KEY_LLM_ENABLED, false),
+        baseUrl = preferences.getString(KEY_LLM_BASE_URL, "").orEmpty(),
+        apiKey = preferences.getString(KEY_LLM_API_KEY, "").orEmpty(),
+        model = preferences.getString(KEY_LLM_MODEL, "").orEmpty(),
+    )
+
+    fun saveLlmSettings(settings: LlmSettings) {
+        preferences.edit()
+            .putBoolean(KEY_LLM_ENABLED, settings.enabled)
+            .putString(KEY_LLM_BASE_URL, settings.baseUrl)
+            .putString(KEY_LLM_API_KEY, settings.apiKey)
+            .putString(KEY_LLM_MODEL, settings.model)
+            .apply()
+    }
 
     fun save(settings: AsrSettings) {
         preferences.edit()
@@ -218,10 +272,14 @@ internal class AppSettings(context: Context) {
             .putString(KEY_CORRECTION_RULES, settings.correctionRules.joinToString("\n") {
                 "${it.from}=>${it.to}"
             })
+            // Legacy key cleared: entries are migrated into correction_rules on load.
+            .putString(KEY_MEMORY_LEXICON, "")
             .putString(KEY_PUNCTUATION_MODE, settings.punctuationMode.code)
             .putString(KEY_CAPITALIZATION, settings.capitalization.code)
             .putString(KEY_PROVIDER, settings.provider)
             .putInt(KEY_NUM_THREADS, settings.numThreads)
+            .putString(KEY_AUDIO_SOURCE, settings.audioSource.code)
+            .putBoolean(KEY_ECHO_CANCELLATION, settings.echoCancellation)
             .putBoolean(KEY_DEBUG_MODE, settings.debugModeEnabled)
             .putBoolean(KEY_DEBUG_SAVE_AUDIO, settings.debugSaveAudio)
             .apply()
@@ -238,11 +296,18 @@ internal class AppSettings(context: Context) {
         const val KEY_USE_PUNCTUATION = "use_punctuation"
         const val KEY_USE_AUTO_CORRECTION = "use_auto_correction"
         const val KEY_CORRECTION_RULES = "correction_rules"
+        const val KEY_MEMORY_LEXICON = "memory_lexicon"
         const val KEY_PUNCTUATION_MODE = "punctuation_mode"
         const val KEY_CAPITALIZATION = "capitalization"
         const val KEY_PROVIDER = "asr_provider"
         const val KEY_NUM_THREADS = "asr_num_threads"
+        const val KEY_AUDIO_SOURCE = "audio_source"
+        const val KEY_ECHO_CANCELLATION = "echo_cancellation"
         const val KEY_DEBUG_MODE = "debug_mode_enabled"
         const val KEY_DEBUG_SAVE_AUDIO = "debug_save_audio"
+        const val KEY_LLM_ENABLED = "llm_enabled"
+        const val KEY_LLM_BASE_URL = "llm_base_url"
+        const val KEY_LLM_API_KEY = "llm_api_key"
+        const val KEY_LLM_MODEL = "llm_model"
     }
 }

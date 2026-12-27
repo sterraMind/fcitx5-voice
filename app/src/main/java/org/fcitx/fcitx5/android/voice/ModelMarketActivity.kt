@@ -51,7 +51,9 @@ class ModelMarketActivity : AppCompatActivity() {
     private fun renderList() {
         listContainer.removeAllViews()
         cardViews.clear()
-        val models = ModelMarketCatalog.models
+        // Bundled entries first: they ship inside the APK and answer the
+        // "自带模型没有出现在市场里" feedback.
+        val models = ModelMarketCatalog.bundled + ModelMarketCatalog.models
         emptyView.visibility = if (models.isEmpty()) View.VISIBLE else View.GONE
         models.forEach { addCard(it) }
     }
@@ -92,6 +94,22 @@ class ModelMarketActivity : AppCompatActivity() {
         }
 
         when {
+            isBundled(model) -> {
+                failures.remove(model.id)
+                val isCurrent = AppSettings(this).load().modelId == model.id
+                noteView.text = getString(R.string.market_bundled)
+                noteView.visibility = View.VISIBLE
+                noteView.setTextColor(ContextCompat.getColor(this, R.color.settings_status_ok))
+                if (model.kind == ModelKind.ASR && !isCurrent) {
+                    // Bundled models live in the APK assets, so switching only
+                    // changes the stored modelId; nothing is downloaded.
+                    actionButton.text = getString(R.string.market_switch_current)
+                    actionButton.setOnClickListener { switchToModel(model) }
+                    secondaryButton.visibility = View.GONE
+                } else {
+                    actionsView.visibility = View.GONE
+                }
+            }
             model.kind == ModelKind.PUNCTUATION -> {
                 noteView.text = getString(R.string.market_bundled_punctuation)
                 noteView.visibility = View.VISIBLE
@@ -274,7 +292,11 @@ class ModelMarketActivity : AppCompatActivity() {
     }
 
     private fun displayNameOf(modelId: String): String =
-        ModelMarketCatalog.models.firstOrNull { it.id == modelId }?.displayName ?: modelId
+        (ModelMarketCatalog.bundled + ModelMarketCatalog.models)
+            .firstOrNull { it.id == modelId }?.displayName ?: modelId
+
+    private fun isBundled(model: MarketModel): Boolean =
+        model.files.isNotEmpty() && model.files.all { it.urls.isEmpty() }
 
     private fun isChineseUi(): Boolean {
         val locales = resources.configuration.locales

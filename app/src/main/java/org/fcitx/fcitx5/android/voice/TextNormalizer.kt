@@ -79,6 +79,7 @@ internal object TextNormalizer {
     /** Idempotent mode pass so text also behaves sensibly when the punctuation model is absent. */
     fun applyPunctuationMode(text: String, mode: PunctuationMode): String = when (mode) {
         PunctuationMode.OFF -> stripPunctuation(text)
+        PunctuationMode.KEEP -> stripTrailingPeriod(text.trim())
         PunctuationMode.AUTO -> text.trim()
         PunctuationMode.SMART -> text
             .replace(Regex("""\s+([，。！？；：、])"""), "$1")
@@ -86,6 +87,9 @@ internal object TextNormalizer {
             .replace(Regex("""([。！？])[。！？]+"""), "$1")
             .trim()
     }
+
+    /** Removes a trailing sentence period so voice input does not end with an auto-added "。". */
+    fun stripTrailingPeriod(text: String): String = text.trimEnd().trimEnd('。', '.').trimEnd()
 
     fun capitalize(text: String, mode: CapitalizationMode): String = when (mode) {
         CapitalizationMode.AS_SPOKEN -> text

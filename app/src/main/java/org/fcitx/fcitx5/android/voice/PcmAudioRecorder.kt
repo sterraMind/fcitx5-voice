@@ -3,15 +3,19 @@ package org.fcitx.fcitx5.android.voice
 import android.annotation.SuppressLint
 import android.media.AudioFormat
 import android.media.AudioRecord
-import android.media.MediaRecorder
+import android.media.audiofx.AcousticEchoCanceler
+import android.media.audiofx.NoiseSuppressor
+import android.util.Log
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 import kotlin.math.max
 
-class PcmAudioRecorder(
+internal class PcmAudioRecorder(
     private val onStateChanged: (AudioRecorderState) -> Unit,
     private val onError: (Throwable) -> Unit,
+    private val audioSource: AudioSourceMode = AudioSourceMode.VOICE_RECOGNITION,
+    private val echoCancellation: Boolean = true,
 ) : AudioRecorder {
     @Volatile
     override var state: AudioRecorderState = AudioRecorderState.IDLE
@@ -49,6 +53,8 @@ class PcmAudioRecorder(
     @SuppressLint("MissingPermission")
     private fun record(onAudio: (ShortArray) -> Unit) {
         var recorder: AudioRecord? = null
+        var aec: AcousticEchoCanceler? = null
+        var noiseSuppressor: NoiseSuppressor? = null
         try {
             val minBufferBytes = AudioRecord.getMinBufferSize(
                 SAMPLE_RATE,
@@ -61,7 +67,7 @@ class PcmAudioRecorder(
 
             val bufferSamples = max(minBufferBytes / Short.SIZE_BYTES, SAMPLES_PER_CHUNK)
             recorder = AudioRecord(
-                MediaRecorder.AudioSource.VOICE_RECOGNITION,
+                audioSource.source,
                 SAMPLE_RATE,
                 AudioFormat.CHANNEL_IN_MONO,
                 AudioFormat.ENCODING_PCM_16BIT,
@@ -76,6 +82,27 @@ class PcmAudioRecorder(
             if (recorder.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
                 throw IOException("AudioRecord did not start: ${diagnostics(recorder, minBufferBytes)}")
             }
+            val sessionId = recorder.audioSessionId
+            if (echoCancellation) {
+                aec = runCatching {
+                    if (AcousticEchoCanceler.isAvailable()) {
+                        AcousticEchoCanceler.create(sessionId)?.apply { enabled = true }
+                    } else {
+                        null
+                    }
+                }.getOrNull()
+                noiseSuppressor = runCatching {
+                    if (NoiseSuppressor.isAvailable()) {
+                        NoiseSuppressor.create(sessionId)?.apply { enabled = true }
+                    } else {
+                        null
+                    }
+                }.getOrNull()
+            }
+            Log.i(
+                TAG,
+                "audio source=${audioSource.code} aec=${aec != null} ns=${noiseSuppressor != null}",
+            )
             updateState(AudioRecorderState.RECORDING)
 
             val buffer = ShortArray(bufferSamples)
@@ -97,6 +124,8 @@ class PcmAudioRecorder(
             }
         } finally {
             activeRecorder = null
+            runCatching { aec?.release() }
+            runCatching { noiseSuppressor?.release() }
             runCatching {
                 if (recorder?.recordingState == AudioRecord.RECORDSTATE_RECORDING) recorder.stop()
             }
@@ -112,12 +141,13 @@ class PcmAudioRecorder(
     }
 
     private fun diagnostics(recorder: AudioRecord? = null, minBufferBytes: Int? = null): String =
-        "sampleRate=$SAMPLE_RATE channel=mono encoding=pcm16 " +
+        "source=${audioSource.code} sampleRate=$SAMPLE_RATE channel=mono encoding=pcm16 " +
             "minBufferBytes=${minBufferBytes ?: "unknown"} " +
             "audioRecordState=${recorder?.state ?: "unavailable"} " +
             "recordingState=${recorder?.recordingState ?: "unavailable"}"
 
     private companion object {
+        const val TAG = "FCITX5-SENSEVOICE"
         const val SAMPLE_RATE = 16_000
         const val SAMPLES_PER_CHUNK = SAMPLE_RATE / 10
     }

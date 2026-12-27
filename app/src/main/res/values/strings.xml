@@ -26,9 +26,25 @@
     <string name="use_punctuation_description">Adds punctuation and converts spoken numbers into written form</string>
     <string name="use_auto_correction">Automatic correction</string>
     <string name="use_auto_correction_description">Apply spacing cleanup and your custom replacement rules</string>
-    <string name="edit_correction_rules">Custom replacement rules</string>
+    <string name="edit_correction_rules">Replacement rules</string>
     <string name="correction_rules_title">Replacement rules</string>
-    <string name="correction_rules_hint">One rule per line: source=&gt;replacement</string>
+    <string name="correction_rules_hint">Left: text to replace · Right: replacement text</string>
+
+    <string name="rule_from_hint">Text to replace</string>
+    <string name="rule_to_hint">Replacement</string>
+    <string name="add_rule">Add rule</string>
+    <string name="delete_rule">Delete rule</string>
+    <string name="export_settings">Export settings</string>
+    <string name="import_settings">Import settings</string>
+    <string name="settings_exported">Settings exported</string>
+    <string name="settings_imported">Settings imported</string>
+    <string name="settings_import_failed">Settings operation failed: %1$s</string>
+    <string name="llm_section">Cloud LLM refinement</string>
+    <string name="llm_enabled">Enable cloud LLM refinement</string>
+    <string name="llm_enabled_description">Optional. Sends recognized text to an OpenAI-compatible endpoint for correction. Audio never leaves the device.</string>
+    <string name="llm_base_url_hint">Base URL, e.g. https://api.openai.com/v1</string>
+    <string name="llm_api_key_hint">API key</string>
+    <string name="llm_model_hint">Model name, e.g. gpt-4o-mini</string>
     <string name="recognition_section">Recognition</string>
     <string name="recognition_language">Recognition language</string>
     <string name="recognition_language_description">Detect automatically or force a SenseVoice language</string>
@@ -117,14 +133,19 @@
     <string name="market_delete_message">The model files will be removed from this device.</string>
     <string name="market_model_deleted">Model deleted</string>
     <string name="market_license">License: %1$s</string>
+    <string name="voice_settings">Settings</string>
+    <string name="fix_last_segment">Edit last voice input</string>
+    <string name="market_bundled">Built in</string>
+    <string name="market_switch_current">Switch to current model</string>
     <string name="asr_provider">Inference provider</string>
     <string name="asr_provider_description">NPU inference is experimental. Unsupported models fall back to CPU automatically</string>
     <string name="provider_cpu">CPU (default)</string>
     <string name="provider_qnn">Qualcomm NPU (QNN)</string>
     <string name="provider_nnapi">NNAPI</string>
     <string name="punctuation_mode">Punctuation mode</string>
-    <string name="punctuation_mode_description">How the punctuation model formats recognized text</string>
-    <string name="punctuation_mode_smart">Smart punctuation (default)</string>
+    <string name="punctuation_mode_description">How recognized text gets punctuation. Keep preserves model punctuation and never adds a trailing period; Smart/Auto use the punctuation model; Off removes punctuation.</string>
+    <string name="punctuation_mode_keep">Keep model punctuation (default)</string>
+    <string name="punctuation_mode_smart">Smart punctuation (uses punctuation model)</string>
     <string name="punctuation_mode_auto">Model output as-is</string>
     <string name="debug_mode">Debug logging</string>
     <string name="debug_mode_description">Save raw and final recognition text on this device to help troubleshoot</string>
@@ -148,4 +169,11 @@
     <string name="debug_logs_play_failed">Could not play: %1$s</string>
     <string name="debug_logs_duration">%1$s s</string>
     <string name="debug_logs_deleted">Session deleted</string>
+    <string name="audio_source">Microphone source</string>
+    <string name="audio_source_description">Voice recognition keeps the raw microphone signal. Voice communication enables the system echo canceller and noise suppression, which helps when the speaker is playing.</string>
+    <string name="audio_source_voice_recognition">Voice recognition (VOICE_RECOGNITION)</string>
+    <string name="audio_source_voice_communication">Voice communication (VOICE_COMMUNICATION)</string>
+    <string name="echo_cancellation">Echo cancellation and noise suppression</string>
+    <string name="echo_cancellation_description">Applied only when the selected source and the device support it; ignored otherwise.</string>
+    <string name="model_uninstall_bundled_blocked">Built-in models cannot be uninstalled</string>
 </resources>

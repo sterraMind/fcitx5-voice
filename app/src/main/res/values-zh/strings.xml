@@ -26,9 +26,25 @@
     <string name="use_punctuation_description">自动添加标点，并把口述数字转换为书写形式</string>
     <string name="use_auto_correction">自动纠错</string>
     <string name="use_auto_correction_description">整理中英文空格并应用自定义替换规则</string>
-    <string name="edit_correction_rules">自定义替换规则</string>
+    <string name="edit_correction_rules">替换规则</string>
     <string name="correction_rules_title">替换规则</string>
-    <string name="correction_rules_hint">每行一条规则：原文=&gt;替换文本</string>
+    <string name="correction_rules_hint">左边填要替换的词，右边填替换后的词</string>
+
+    <string name="rule_from_hint">替换前</string>
+    <string name="rule_to_hint">替换后</string>
+    <string name="add_rule">添加规则</string>
+    <string name="delete_rule">删除规则</string>
+    <string name="export_settings">导出设置</string>
+    <string name="import_settings">导入设置</string>
+    <string name="settings_exported">设置已导出</string>
+    <string name="settings_imported">设置已导入</string>
+    <string name="settings_import_failed">设置操作失败：%1$s</string>
+    <string name="llm_section">云端大模型润色</string>
+    <string name="llm_enabled">启用云端大模型润色</string>
+    <string name="llm_enabled_description">可选。把识别文本发送到 OpenAI 兼容接口进行纠错，音频不会离开本机。</string>
+    <string name="llm_base_url_hint">接口地址，例如 https://api.openai.com/v1</string>
+    <string name="llm_api_key_hint">API 密钥</string>
+    <string name="llm_model_hint">模型名称，例如 gpt-4o-mini</string>
     <string name="recognition_section">识别</string>
     <string name="recognition_language">识别语言</string>
     <string name="recognition_language_description">自动识别或强制指定 SenseVoice 语言</string>
@@ -117,14 +133,19 @@
     <string name="market_delete_message">将从本机删除该模型文件。</string>
     <string name="market_model_deleted">已删除模型</string>
     <string name="market_license">许可证：%1$s</string>
+    <string name="voice_settings">设置</string>
+    <string name="fix_last_segment">修正上一段语音</string>
+    <string name="market_bundled">已内置</string>
+    <string name="market_switch_current">切换为当前模型</string>
     <string name="asr_provider">推理后端</string>
     <string name="asr_provider_description">NPU 推理为实验性功能，不支持时会自动回退 CPU</string>
     <string name="provider_cpu">CPU（默认）</string>
     <string name="provider_qnn">高通 NPU（QNN）</string>
     <string name="provider_nnapi">NNAPI</string>
     <string name="punctuation_mode">标点模式</string>
-    <string name="punctuation_mode_description">标点模型整理识别文本的方式</string>
-    <string name="punctuation_mode_smart">智能标点（默认）</string>
+    <string name="punctuation_mode_description">识别文本的标点处理方式：保留模型标点不会额外补句号；智能或原样会调用标点模型；关闭会去掉标点。</string>
+    <string name="punctuation_mode_keep">保留模型原有标点（默认）</string>
+    <string name="punctuation_mode_smart">智能标点（调用标点模型）</string>
     <string name="punctuation_mode_auto">模型输出原样</string>
     <string name="debug_mode">调试记录</string>
     <string name="debug_mode_description">在本机保存识别原始文本与最终文本，便于排查问题</string>
@@ -148,4 +169,11 @@
     <string name="debug_logs_play_failed">播放失败：%1$s</string>
     <string name="debug_logs_duration">%1$s 秒</string>
     <string name="debug_logs_deleted">已删除该记录</string>
+    <string name="audio_source">录音音源</string>
+    <string name="audio_source_description">语音识别音源保留原始麦克风信号；语音通话音源会启用系统回声消除与降噪，外放时能压掉扬声器串音。</string>
+    <string name="audio_source_voice_recognition">语音识别（VOICE_RECOGNITION）</string>
+    <string name="audio_source_voice_communication">语音通话（VOICE_COMMUNICATION）</string>
+    <string name="echo_cancellation">回声消除与降噪</string>
+    <string name="echo_cancellation_description">仅在所选音源和设备支持时生效，不支持时自动跳过。</string>
+    <string name="model_uninstall_bundled_blocked">内置模型不可卸载</string>
 </resources>

@@ -74,6 +74,21 @@ python scripts/package-model.py /path/to/my-sensevoice -o my-sensevoice.zip
 
 The helper reads `manifest.json`, verifies the required fields and files, computes missing SHA-256 values, rejects path traversal, and writes a stored (uncompressed) ZIP. If you prefer another ZIP tool, keep `manifest.json` at the ZIP root and use forward-slash relative paths.
 
+## Hash verification
+
+This project verifies model file integrity with SHA-256 in two places.
+
+- **Source of truth.** For bundled models, the expected digests live in `app/src/main/java/org/fcitx/fcitx5/android/voice/ModelCatalog.kt` (`CatalogModel.checksums` and `BundledModels`). For models downloaded from the in-app market, the expected digests live next to each file entry in `app/src/main/java/org/fcitx/fcitx5/android/voice/ModelMarketCatalog.kt` (`MarketFile.sha256`) and were recorded from the upstream release file metadata (Hugging Face / release asset) before being committed.
+- **When the app checks.** `ModelManager` verifies the bundled model files when they are copied out of the APK assets, and verifies imported / downloaded model files when a model is installed and again when it is resolved for loading. A model whose digest does not match is not loaded.
+
+To recheck a file by hand on Windows, run:
+
+```powershell
+certutil -hashfile <file> SHA256
+```
+
+Compare the printed digest with the value recorded in `ModelCatalog.kt` or `ModelMarketCatalog.kt` for that file. The values must match exactly (hex, case does not matter).
+
 ## Install and select
 
 1. Copy the ZIP to the phone.

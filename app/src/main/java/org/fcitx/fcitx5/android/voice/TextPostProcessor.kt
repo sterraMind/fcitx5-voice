@@ -8,6 +8,10 @@ internal class TextPostProcessor(
     private val settings: AsrSettings,
 ) {
     fun init() {
+        // KEEP and OFF modes never touch the punctuation model: skip loading it entirely.
+        if (settings.effectivePunctuationMode == PunctuationMode.OFF ||
+            settings.effectivePunctuationMode == PunctuationMode.KEEP
+        ) return
         val active = punctuation ?: return
         try {
             active.init()
@@ -17,16 +21,22 @@ internal class TextPostProcessor(
         }
     }
 
-    fun process(text: String): String {
-        if (text.isBlank()) return ""
+    fun process(raw: String): String {
+        if (raw.isBlank()) return ""
         val rules = correctionRules()
         val mode = settings.effectivePunctuationMode
         if (mode == PunctuationMode.OFF) {
-            val stripped = TextNormalizer.stripPunctuation(text)
+            val stripped = TextNormalizer.stripPunctuation(raw)
             return applyCapitalization(TextNormalizer.normalize(stripped, rules))
         }
+        if (mode == PunctuationMode.KEEP) {
+            // Keep the punctuation already produced by ASR; never call the punctuation model
+            // and never append a sentence-ending period.
+            val kept = TextNormalizer.normalize(raw, rules)
+            return applyCapitalization(TextNormalizer.stripTrailingPeriod(kept))
+        }
 
-        val cleaned = TextNormalizer.normalize(text, rules)
+        val cleaned = TextNormalizer.normalize(raw, rules)
         val unpunctuated = TextNormalizer.stripPunctuation(cleaned)
         if (unpunctuated.isEmpty()) return ""
 
@@ -61,11 +71,12 @@ internal class TextPostProcessor(
                 TextNormalizer.normalize(if (mode == PunctuationMode.SMART) tidySmartPunctuation(fromModel) else fromModel, rules)
             }
         }
-        return applyCapitalization(punctuated)
+        return applyCapitalization(TextNormalizer.stripTrailingPeriod(punctuated))
     }
 
     fun release() {
-        punctuation?.release()
+        val mode = settings.effectivePunctuationMode
+        if (mode != PunctuationMode.OFF && mode != PunctuationMode.KEEP) punctuation?.release()
         punctuation = null
     }
 

@@ -8,13 +8,18 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import android.util.Log
+import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.widget.AdapterView
 import android.view.inputmethod.InputMethodManager
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
+import android.widget.ImageButton
 import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
@@ -42,6 +47,8 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var endpointSilenceSpinner: Spinner
     private lateinit var punctuationModeSpinner: Spinner
     private lateinit var asrProviderSpinner: Spinner
+    private lateinit var audioSourceSpinner: Spinner
+    private lateinit var echoCancellationSwitch: MaterialSwitch
     private lateinit var debugModeSwitch: MaterialSwitch
     private lateinit var debugSaveAudioSwitch: MaterialSwitch
     private lateinit var imeStatus: TextView
@@ -52,12 +59,51 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var advancedContent: View
     private lateinit var advancedChevron: View
     private var installedModels: List<CatalogModel> = emptyList()
-    private var correctionRulesRaw: String = ""
-    // The punctuation-mode spinner only offers SMART/AUTO; OFF is derived from the master switch.
-    private var lastPunctuationMode: PunctuationMode = PunctuationMode.SMART
+    private var correctionRules: List<CorrectionRule> = emptyList()
+    // The punctuation-mode spinner offers KEEP/SMART/AUTO; OFF is derived from the master switch.
+    private var lastPunctuationMode: PunctuationMode = PunctuationMode.KEEP
     private val microphonePermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { renderPermissionState() }
+    private val exportSettingsLauncher = registerForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri ->
+        if (uri == null) return@registerForActivityResult
+        try {
+            contentResolver.openOutputStream(uri)?.use { stream ->
+                stream.write(exportSettingsJson().toByteArray(Charsets.UTF_8))
+            }
+            Toast.makeText(this, R.string.settings_exported, Toast.LENGTH_SHORT).show()
+        } catch (error: Throwable) {
+            Log.w(TAG, "SETTINGS_EXPORT_FAILED", error)
+            Toast.makeText(
+                this,
+                getString(R.string.settings_import_failed, error.message ?: error.javaClass.simpleName),
+                Toast.LENGTH_LONG,
+            ).show()
+        }
+    }
+    private val importSettingsLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri == null) return@registerForActivityResult
+        try {
+            val json = contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                ?: throw IllegalArgumentException("Empty file")
+            val exported = SettingsTransfer.parse(json)
+            SettingsTransfer.apply(this, exported)
+            showSettings(exported.asr)
+            showLlmSettings(exported.llm)
+            Toast.makeText(this, R.string.settings_imported, Toast.LENGTH_SHORT).show()
+        } catch (error: Throwable) {
+            Log.w(TAG, "SETTINGS_IMPORT_FAILED", error)
+            Toast.makeText(
+                this,
+                getString(R.string.settings_import_failed, error.message ?: error.javaClass.simpleName),
+                Toast.LENGTH_LONG,
+            ).show()
+        }
+    }
     private val importModelLauncher = registerForActivityResult(
         ActivityResultContracts.OpenDocument(),
     ) { uri ->
@@ -95,10 +141,18 @@ class SettingsActivity : AppCompatActivity() {
         bindViews()
         populateSpinners()
         showSettings(settingsStore.load())
+        showLlmSettings(settingsStore.loadLlmSettings())
         refreshModels()
         findViewById<Button>(R.id.reset_defaults).setOnClickListener {
             showSettings(AsrSettings.DEFAULT)
+            showLlmSettings(LlmSettings())
             applyUiPreferences(UiLanguage.SYSTEM, UiTheme.SYSTEM)
+        }
+        findViewById<Button>(R.id.export_settings).setOnClickListener {
+            exportSettingsLauncher.launch("fcitx5-voice-settings.json")
+        }
+        findViewById<Button>(R.id.import_settings).setOnClickListener {
+            importSettingsLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
         }
         findViewById<Button>(R.id.import_model).setOnClickListener {
             importModelLauncher.launch(arrayOf("application/zip", "application/x-zip-compressed", "*/*"))
@@ -136,6 +190,7 @@ class SettingsActivity : AppCompatActivity() {
 
     override fun onPause() {
         settingsStore.save(readSettings())
+        settingsStore.saveLlmSettings(readLlmSettings())
         super.onPause()
     }
 
@@ -152,6 +207,8 @@ class SettingsActivity : AppCompatActivity() {
         endpointSilenceSpinner = findViewById(R.id.endpoint_silence)
         punctuationModeSpinner = findViewById(R.id.punctuation_mode)
         asrProviderSpinner = findViewById(R.id.asr_provider)
+        audioSourceSpinner = findViewById(R.id.audio_source)
+        echoCancellationSwitch = findViewById(R.id.echo_cancellation)
         debugModeSwitch = findViewById(R.id.debug_mode)
         debugSaveAudioSwitch = findViewById(R.id.debug_save_audio)
         imeStatus = findViewById(R.id.ime_status)
@@ -178,17 +235,20 @@ class SettingsActivity : AppCompatActivity() {
         )
         punctuationModeSpinner.setLabels(
             listOf(
+                getString(R.string.punctuation_mode_keep),
                 getString(R.string.punctuation_mode_smart),
                 getString(R.string.punctuation_mode_auto),
             )
         )
+        audioSourceSpinner.setLabels(
+            listOf(
+                getString(R.string.audio_source_voice_recognition),
+                getString(R.string.audio_source_voice_communication),
+            )
+        )
         punctuationModeSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                lastPunctuationMode = if (position == PUNCTUATION_MODE_AUTO_INDEX) {
-                    PunctuationMode.AUTO
-                } else {
-                    PunctuationMode.SMART
-                }
+                lastPunctuationMode = PUNCTUATION_MODES.getOrElse(position) { PunctuationMode.KEEP }
             }
 
             override fun onNothingSelected(parent: AdapterView<*>?) = Unit
@@ -197,7 +257,7 @@ class SettingsActivity : AppCompatActivity() {
             // Re-show the mode the user last picked when the master switch turns back on.
             if (checked) {
                 punctuationModeSpinner.setSelection(
-                    if (lastPunctuationMode == PunctuationMode.AUTO) PUNCTUATION_MODE_AUTO_INDEX else 0
+                    PUNCTUATION_MODES.indexOf(lastPunctuationMode).coerceAtLeast(0)
                 )
             }
         }
@@ -248,18 +308,22 @@ class SettingsActivity : AppCompatActivity() {
     private fun showSettings(settings: AsrSettings) {
         languageSpinner.setSelection(RecognitionLanguage.entries.indexOf(settings.language))
         // The ITN switch is hidden: inverse text normalization follows the punctuation master switch.
-        itnSwitch.isChecked = settings.usePunctuation
-        punctuationSwitch.isChecked = settings.usePunctuation
+        // OFF is the default mode, so the master switch reflects the effective mode.
+        val punctuationEnabled = settings.effectivePunctuationMode != PunctuationMode.OFF
+        itnSwitch.isChecked = punctuationEnabled
+        punctuationSwitch.isChecked = punctuationEnabled
         lastPunctuationMode = settings.punctuationMode.takeIf { it != PunctuationMode.OFF }
-            ?: PunctuationMode.SMART
+            ?: PunctuationMode.KEEP
         punctuationModeSpinner.setSelection(
-            if (lastPunctuationMode == PunctuationMode.AUTO) PUNCTUATION_MODE_AUTO_INDEX else 0
+            PUNCTUATION_MODES.indexOf(lastPunctuationMode).coerceAtLeast(0)
         )
         asrProviderSpinner.setSelection(PROVIDER_CODES.indexOf(settings.provider).coerceAtLeast(0))
+        audioSourceSpinner.setSelection(AUDIO_SOURCE_MODES.indexOf(settings.audioSource).coerceAtLeast(0))
+        echoCancellationSwitch.isChecked = settings.echoCancellation
         debugModeSwitch.isChecked = settings.debugModeEnabled
         debugSaveAudioSwitch.isChecked = settings.debugSaveAudio
         autoCorrectionSwitch.isChecked = settings.useAutoCorrection
-        correctionRulesRaw = settings.correctionRules.joinToString("\n") { "${it.from}=>${it.to}" }
+        correctionRules = settings.correctionRules
         vadSensitivitySpinner.setSelection(VAD_THRESHOLDS.nearestIndex(settings.vadThreshold))
         endpointSilenceSpinner.setSelection(ENDPOINT_SILENCE_SECONDS.nearestIndex(settings.vadMinSilenceSeconds))
         val modelIndex = installedModels.indexOfFirst { it.id == settings.modelId }
@@ -281,11 +345,15 @@ class SettingsActivity : AppCompatActivity() {
                 ?: stored.modelId,
             usePunctuation = punctuationOn,
             useAutoCorrection = autoCorrectionSwitch.isChecked,
-            correctionRules = TextNormalizer.parseRules(correctionRulesRaw),
+            correctionRules = correctionRules,
             punctuationMode = if (punctuationOn) lastPunctuationMode else PunctuationMode.OFF,
             capitalization = stored.capitalization,
             provider = PROVIDER_CODES.getOrNull(asrProviderSpinner.selectedItemPosition) ?: "cpu",
             numThreads = stored.numThreads,
+            audioSource = AUDIO_SOURCE_MODES.getOrElse(audioSourceSpinner.selectedItemPosition) {
+                AudioSourceMode.VOICE_RECOGNITION
+            },
+            echoCancellation = echoCancellationSwitch.isChecked,
             debugModeEnabled = debugModeSwitch.isChecked,
             debugSaveAudio = debugSaveAudioSwitch.isChecked,
         )
@@ -336,6 +404,10 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun uninstallSelectedModel() {
         val model = installedModels.getOrNull(modelSpinner.selectedItemPosition) ?: return
+        if (model.isBundled) {
+            Toast.makeText(this, R.string.model_uninstall_bundled_blocked, Toast.LENGTH_SHORT).show()
+            return
+        }
         lifecycleScope.launch(Dispatchers.IO) {
             try {
                 ModelManager(this@SettingsActivity).uninstall(model.id)
@@ -349,24 +421,94 @@ class SettingsActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * Row-based editor: each rule has a "before" field and an "after" field.
+     * Simple word/phrase replacement, no arrow syntax required.
+     */
     private fun showCorrectionRulesDialog() {
-        val input = EditText(this).apply {
-            setText(correctionRulesRaw)
-            hint = getString(R.string.correction_rules_hint)
-            minLines = 3
-            maxLines = 8
+        val context = this
+        val rows = ArrayList<Pair<EditText, EditText>>()
+        val container = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(48, 24, 48, 0)
         }
+        fun addRow(from: String = "", to: String = "") {
+            val row = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, 8, 0, 8)
+            }
+            val fromInput = EditText(context).apply {
+                setText(from)
+                hint = context.getString(R.string.rule_from_hint)
+                setSingleLine(true)
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            val toInput = EditText(context).apply {
+                setText(to)
+                hint = context.getString(R.string.rule_to_hint)
+                setSingleLine(true)
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            val remove = ImageButton(context).apply {
+                setImageResource(android.R.drawable.ic_menu_close_clear_cancel)
+                background = null
+                contentDescription = context.getString(R.string.delete_rule)
+                setOnClickListener {
+                    rows.removeAll { it.first === fromInput }
+                    container.removeView(row)
+                }
+            }
+            row.addView(fromInput)
+            row.addView(toInput)
+            row.addView(remove)
+            rows.add(fromInput to toInput)
+            container.addView(row)
+        }
+        correctionRules.forEach { addRow(it.from, it.to) }
+        if (correctionRules.isEmpty()) addRow()
+        val addButton = Button(context).apply {
+            text = context.getString(R.string.add_rule)
+            setOnClickListener { addRow() }
+        }
+        container.addView(addButton)
+        val scroll = ScrollView(context).apply { addView(container) }
         AlertDialog.Builder(this)
             .setTitle(R.string.correction_rules_title)
             .setMessage(R.string.correction_rules_hint)
-            .setView(input)
+            .setView(scroll)
             .setPositiveButton(android.R.string.ok) { _, _ ->
-                correctionRulesRaw = input.text.toString()
+                correctionRules = rows.mapNotNull { (fromInput, toInput) ->
+                    val from = fromInput.text.toString().trim()
+                    val to = toInput.text.toString().trim()
+                    if (from.isEmpty()) null else CorrectionRule(from, to)
+                }
                 settingsStore.save(readSettings())
             }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
     }
+
+    private fun showLlmSettings(settings: LlmSettings) {
+        findViewById<MaterialSwitch>(R.id.llm_enabled).isChecked = settings.enabled
+        findViewById<EditText>(R.id.llm_base_url).setText(settings.baseUrl)
+        findViewById<EditText>(R.id.llm_api_key).setText(settings.apiKey)
+        findViewById<EditText>(R.id.llm_model).setText(settings.model)
+    }
+
+    private fun readLlmSettings(): LlmSettings = LlmSettings(
+        enabled = findViewById<MaterialSwitch>(R.id.llm_enabled).isChecked,
+        baseUrl = findViewById<EditText>(R.id.llm_base_url).text.toString().trim(),
+        apiKey = findViewById<EditText>(R.id.llm_api_key).text.toString().trim(),
+        model = findViewById<EditText>(R.id.llm_model).text.toString().trim(),
+    )
+
+    private fun exportSettingsJson(): String = SettingsTransfer.exportToJson(
+        asr = readSettings(),
+        uiTheme = settingsStore.loadUiTheme(),
+        uiLanguage = currentUiLanguage(this),
+        llm = readLlmSettings(),
+    )
 
     // AppCompat recreates the activity itself when either the locales or the night mode change.
     private fun applyUiPreferences(language: UiLanguage, theme: UiTheme) {
@@ -468,8 +610,16 @@ class SettingsActivity : AppCompatActivity() {
     companion object {
         const val EXTRA_REQUEST_MICROPHONE_PERMISSION = "request_microphone_permission"
         private const val TAG = "FCITX5-SENSEVOICE"
-        private const val PUNCTUATION_MODE_AUTO_INDEX = 1
+        private val PUNCTUATION_MODES = listOf(
+            PunctuationMode.KEEP,
+            PunctuationMode.SMART,
+            PunctuationMode.AUTO,
+        )
         private val PROVIDER_CODES = listOf("cpu", "qnn", "nnapi")
+        private val AUDIO_SOURCE_MODES = listOf(
+            AudioSourceMode.VOICE_RECOGNITION,
+            AudioSourceMode.VOICE_COMMUNICATION,
+        )
         private const val GITHUB_REPOSITORY_URL = "https://github.com/sterraMind/fcitx5-voice"
         private val VAD_THRESHOLDS = floatArrayOf(0.15f, AsrSettings.DEFAULT_VAD_THRESHOLD, 0.4f)
         private val ENDPOINT_SILENCE_SECONDS =

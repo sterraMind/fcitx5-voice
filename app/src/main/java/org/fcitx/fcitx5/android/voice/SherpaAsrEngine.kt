@@ -21,6 +21,7 @@ internal class SherpaAsrEngine(
     private val settings: AsrSettings,
     punctuation: PunctuationProcessor? = null,
     private val nativeLibraryDir: String? = null,
+    private val assetManager: android.content.res.AssetManager? = null,
 ) : AsrEngine {
     private val audio = AudioBuffer(FALLBACK_BUFFER_SAMPLES)
     private val postProcessor = TextPostProcessor(punctuation, settings)
@@ -34,26 +35,34 @@ internal class SherpaAsrEngine(
     var lastProviderFallbackReason: String = ""
         private set
 
+    /** True when the model files are assets-relative and sherpa-onnx should read them via [assetManager]. */
+    private val useAssetManager: Boolean
+        get() = assetManager != null && model.assetRoot != null
+
     @Synchronized
     override fun init() {
         if (recognizer != null) return
         Log.i(TAG, "MODEL_INIT_START id=${model.definition.id} family=${model.definition.family}")
         val vadPath = model.files["vad"] ?: error("Model ${model.definition.id} has no VAD file")
-        val newVad = Vad(
-            config = VadModelConfig(
-                sileroVadModelConfig = SileroVadModelConfig(
-                    model = vadPath,
-                    threshold = settings.vadThreshold,
-                    minSilenceDuration = settings.vadMinSilenceSeconds,
-                    minSpeechDuration = VAD_MIN_SPEECH_SECONDS,
-                    windowSize = VAD_WINDOW_SAMPLES,
-                    maxSpeechDuration = VAD_MAX_SPEECH_SECONDS,
-                ),
-                sampleRate = SAMPLE_RATE,
-                numThreads = 1,
-                provider = "cpu",
+        val vadConfig = VadModelConfig(
+            sileroVadModelConfig = SileroVadModelConfig(
+                model = vadPath,
+                threshold = settings.vadThreshold,
+                minSilenceDuration = settings.vadMinSilenceSeconds,
+                minSpeechDuration = VAD_MIN_SPEECH_SECONDS,
+                windowSize = VAD_WINDOW_SAMPLES,
+                maxSpeechDuration = VAD_MAX_SPEECH_SECONDS,
             ),
+            sampleRate = SAMPLE_RATE,
+            numThreads = 1,
+            provider = "cpu",
         )
+        val manager = assetManager
+        val newVad = if (useAssetManager && manager != null) {
+            Vad(manager, vadConfig)
+        } else {
+            Vad(config = vadConfig)
+        }
         val provider = resolveProvider()
         try {
             newVad.acceptWaveform(FloatArray(VAD_WINDOW_SAMPLES))
@@ -187,8 +196,14 @@ internal class SherpaAsrEngine(
      * FunASR-Nano and Qwen3-ASR load their tokenizer from a directory (validated against
      * vocab.json/merges.txt/tokenizer.json inside it), while the catalog may point at a
      * file such as tokenizer.json or tokens.txt, so resolve to the containing directory.
+     * Asset-mode paths are relative to the APK assets root, so the directory is derived by
+     * string slicing instead of java.io.File.
      */
     private fun tokenizerDirectory(path: String): String {
+        if (useAssetManager) {
+            val separator = path.lastIndexOf('/')
+            return if (separator > 0) path.substring(0, separator) else path
+        }
         val file = File(path)
         return if (file.isDirectory) file.absolutePath else file.parentFile?.absolutePath ?: path
     }
@@ -242,12 +257,18 @@ internal class SherpaAsrEngine(
         newRecognizer(PROVIDER_CPU)
     }
 
-    private fun newRecognizer(provider: String): OfflineRecognizer = OfflineRecognizer(
-        config = OfflineRecognizerConfig(
+    private fun newRecognizer(provider: String): OfflineRecognizer {
+        val config = OfflineRecognizerConfig(
             modelConfig = buildModelConfig(model.files, provider),
             decodingMethod = "greedy_search",
-        ),
-    )
+        )
+        val manager = assetManager
+        return if (useAssetManager && manager != null) {
+            OfflineRecognizer(manager, config)
+        } else {
+            OfflineRecognizer(config = config)
+        }
+    }
 
     private fun buildQnnConfig(): QnnConfig? = activeQnnPlan?.let { plan ->
         QnnConfig(

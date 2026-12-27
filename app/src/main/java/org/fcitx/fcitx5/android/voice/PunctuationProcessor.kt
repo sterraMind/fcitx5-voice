@@ -7,6 +7,7 @@ import com.k2fsa.sherpa.onnx.OfflinePunctuationModelConfig
 
 internal open class PunctuationProcessor(
     private val modelPath: String,
+    private val assetManager: android.content.res.AssetManager? = null,
 ) {
     private var punctuation: OfflinePunctuation? = null
 
@@ -14,9 +15,11 @@ internal open class PunctuationProcessor(
     open fun init() {
         if (punctuation != null) return
         Log.i(TAG, "PUNCTUATION_INIT_START")
-        // sherpa-onnx requires assetManager=null when using absolute filesystem paths
+        // When assetManager is provided, modelPath is relative to the APK assets root and
+        // sherpa-onnx reads it through AAssetManager; otherwise assetManager is null and
+        // modelPath must be an absolute filesystem path.
         punctuation = OfflinePunctuation(
-            assetManager = null,
+            assetManager = assetManager,
             config = OfflinePunctuationConfig(
                 model = OfflinePunctuationModelConfig(
                     ctTransformer = modelPath,

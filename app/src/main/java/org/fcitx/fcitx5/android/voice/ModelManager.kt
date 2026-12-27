@@ -5,6 +5,7 @@ import android.net.Uri
 import android.util.Log
 import java.io.File
 import java.io.FileNotFoundException
+import java.io.InputStream
 import java.security.MessageDigest
 import java.io.ByteArrayOutputStream
 import java.util.zip.ZipInputStream
@@ -12,6 +13,8 @@ import java.util.zip.ZipInputStream
 internal data class ResolvedModel(
     val definition: CatalogModel,
     val files: Map<String, String>,
+    /** Assets-root directory when [files] holds asset-relative paths; null for filesystem models. */
+    val assetRoot: String? = null,
 )
 
 internal class ModelManager(private val context: Context) {
@@ -19,37 +22,33 @@ internal class ModelManager(private val context: Context) {
     private val customManifestsRoot = File(modelsRoot, CUSTOM_MANIFESTS_DIRECTORY)
 
     fun installedAsrModels(): List<CatalogModel> =
-        BundledModels.ASR_MODELS.mapNotNull { model ->
-            runCatching { installBundled(model).definition }
-                .onFailure { Log.w(TAG, "MODEL_INSTALL_FAILED id=${model.id}", it) }
-                .getOrNull()
+        BundledModels.ASR_MODELS.filter { model ->
+            runCatching { verifyAssets(model) }
+                .onFailure { Log.w(TAG, "MODEL_ASSET_VERIFY_FAILED id=${model.id}", it) }
+                .getOrDefault(false)
         } + customManifests().map { it.definition }
 
     fun isInstalled(definition: CatalogModel): Boolean =
-        verify(definition, modelDirectory(definition.id))
-
-    fun installBundled(definition: CatalogModel): ResolvedModel {
-        require(definition.isBundled && definition.assetDir != null) {
-            "Model ${definition.id} is not a bundled asset model"
+        if (definition.isBundled && definition.assetDir != null) {
+            runCatching { verifyAssets(definition) }.getOrDefault(false)
+        } else {
+            verify(definition, modelDirectory(definition.id))
         }
-        if (isInstalled(definition)) return resolve(definition)
-        val staging = stagingDirectory(definition.id)
-        staging.deleteRecursively()
-        check(staging.mkdirs()) { "Cannot create staging directory for ${definition.id}" }
-        try {
-            definition.files.forEach { (key, relativePath) ->
-                copyAsset("${definition.assetDir}/$relativePath", File(staging, relativePath))
-            }
-            check(verify(definition, staging)) { "Checksum verification failed for ${definition.id}" }
-            replaceInstalledDirectory(definition.id, staging)
-        } catch (error: Throwable) {
-            staging.deleteRecursively()
-            throw error
-        }
-        return resolve(definition)
-    }
 
     fun resolve(definition: CatalogModel): ResolvedModel {
+        val assetDir = definition.assetDir
+        if (definition.isBundled && assetDir != null) {
+            check(verifyAssets(definition)) {
+                "Bundled model ${definition.id} failed asset verification"
+            }
+            return ResolvedModel(
+                definition = definition,
+                files = definition.files.mapValues { (_, relativePath) ->
+                    ModelAssetPaths.relativePath(assetDir, relativePath)
+                },
+                assetRoot = assetDir,
+            )
+        }
         val directory = modelDirectory(definition.id)
         check(verify(definition, directory)) {
             "Model ${definition.id} is not installed or failed verification"
@@ -63,17 +62,22 @@ internal class ModelManager(private val context: Context) {
     }
 
     fun resolve(id: String): ResolvedModel {
-        BundledModels.ASR_MODELS.firstOrNull { it.id == id }?.let { return installBundled(it) }
-        BundledModels.PUNCTUATION.takeIf { it.id == id }?.let { return installBundled(it) }
+        BundledModels.ASR_MODELS.firstOrNull { it.id == id }?.let { return resolve(it) }
+        BundledModels.PUNCTUATION.takeIf { it.id == id }?.let { return resolve(it) }
         customManifests().firstOrNull { it.definition.id == id }?.let { manifest ->
             return resolve(manifest.definition)
         }
         error("Unknown model id: $id")
     }
 
-    fun punctuationModel(): ResolvedModel = installBundled(BundledModels.PUNCTUATION)
+    fun punctuationModel(): ResolvedModel = resolve(BundledModels.PUNCTUATION)
 
     fun uninstall(id: String) {
+        val bundled = BundledModels.ASR_MODELS.firstOrNull { it.id == id }
+            ?: BundledModels.PUNCTUATION.takeIf { it.id == id }
+        require(bundled == null) {
+            "Bundled model $id ships inside the APK and cannot be uninstalled"
+        }
         val directory = modelDirectory(id)
         if (directory.exists() && !directory.deleteRecursively()) {
             throw IllegalStateException("Cannot delete model $id")
@@ -164,6 +168,43 @@ internal class ModelManager(private val context: Context) {
         }
     }
 
+    /**
+     * Verifies the bundled model files streamed straight from the APK assets without copying
+     * them to private storage. The result is cached in SharedPreferences keyed by the app
+     * version code and the asset path set, so the bundled weights are hashed once per app
+     * version instead of on every engine initialization.
+     */
+    private fun verifyAssets(definition: CatalogModel): Boolean {
+        val assetDir = definition.assetDir ?: return false
+        val cacheKey = assetVerificationCacheKey(definition)
+        val prefs = context.getSharedPreferences(ASSET_VERIFICATION_PREFS, Context.MODE_PRIVATE)
+        if (prefs.getString(cacheKey, null) == ASSET_VERIFICATION_MARKER) return true
+        val verified = definition.files.all { (key, relativePath) ->
+            val assetPath = ModelAssetPaths.relativePath(assetDir, relativePath)
+            runCatching {
+                context.assets.open(assetPath).use { input ->
+                    ModelChecksum.matches(input, definition.checksums[key])
+                }
+            }.onFailure {
+                Log.w(TAG, "MODEL_ASSET_VERIFY_FAILED id=${definition.id} path=$assetPath", it)
+            }.getOrDefault(false)
+        }
+        if (verified) {
+            prefs.edit().putString(cacheKey, ASSET_VERIFICATION_MARKER).apply()
+        }
+        return verified
+    }
+
+    private fun assetVerificationCacheKey(definition: CatalogModel): String {
+        val assetDir = definition.assetDir
+            ?: error("Model ${definition.id} has no asset directory")
+        val paths = definition.files.values.sorted().joinToString("|") {
+            ModelAssetPaths.relativePath(assetDir, it)
+        }
+        val versionCode = BuildConfig.VERSION_CODE
+        return "asset_checksum_verified_v${versionCode}_${definition.id}_$paths"
+    }
+
     private fun replaceInstalledDirectory(id: String, staging: File) {
         val target = modelDirectory(id)
         target.deleteRecursively()
@@ -206,23 +247,12 @@ internal class ModelManager(private val context: Context) {
         return copiedBytes
     }
 
-    private fun copyAsset(assetPath: String, destination: File) {
-        destination.parentFile?.mkdirs()
-        try {
-            context.assets.open(assetPath).use { input ->
-                destination.outputStream().buffered().use(input::copyTo)
-            }
-        } catch (error: Exception) {
-            throw FileNotFoundException("Model asset is missing: $assetPath").apply {
-                initCause(error)
-            }
-        }
-    }
-
     private companion object {
         const val TAG = "FCITX5-SENSEVOICE"
         const val MODELS_DIRECTORY = "models"
         const val CUSTOM_MANIFESTS_DIRECTORY = "custom-manifests"
+        const val ASSET_VERIFICATION_PREFS = "model_asset_verification"
+        const val ASSET_VERIFICATION_MARKER = "verified"
         const val BUFFER_SIZE = 64 * 1024
         const val MAX_MANIFEST_BYTES = 64L * 1024
         const val MAX_FILE_BYTES = 2048L * 1024 * 1024
@@ -230,20 +260,47 @@ internal class ModelManager(private val context: Context) {
     }
 }
 
+/** Pure path helpers for models that live inside the APK assets (no Android types, JVM-testable). */
+internal object ModelAssetPaths {
+    /**
+     * Joins an assets-root directory with a catalog-relative path, e.g. `models/sensevoice` + `tokens.txt`.
+     * Leading slashes on either part are trimmed so the result is always a clean assets-relative path
+     * (never a leading `/` and never escaping the asset directory via `..`).
+     */
+    fun relativePath(assetDir: String, relativePath: String): String {
+        val dir = assetDir.trim().trim('/')
+        val rel = relativePath.trim().trimStart('/')
+        return if (rel.isEmpty()) dir else "$dir/$rel"
+    }
+}
+
 internal object ModelChecksum {
     fun matches(file: File, expectedSha256: String): Boolean = sha256(file) == expectedSha256
 
+    fun matches(input: InputStream, expectedSha256: String?): Boolean {
+        val actual = sha256(input) ?: return false
+        return expectedSha256 == null || actual == expectedSha256
+    }
+
     fun sha256(file: File): String? {
         if (!file.isFile) return null
+        return file.inputStream().buffered().use { input -> sha256(input) }
+    }
+
+    /** Hashes a stream; returns null when the stream holds no bytes at all (length check). */
+    fun sha256(input: InputStream): String? {
         val digest = MessageDigest.getInstance("SHA-256")
-        file.inputStream().buffered().use { input ->
-            val buffer = ByteArray(CHECKSUM_BUFFER_SIZE)
-            while (true) {
-                val count = input.read(buffer)
-                if (count < 0) break
+        val buffer = ByteArray(CHECKSUM_BUFFER_SIZE)
+        var totalBytes = 0L
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            if (count > 0) {
+                totalBytes += count
                 digest.update(buffer, 0, count)
             }
         }
+        if (totalBytes == 0L) return null
         return digest.digest().joinToString("") { byte -> "%02x".format(byte) }
     }
 

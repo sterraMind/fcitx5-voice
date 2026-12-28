@@ -18,10 +18,8 @@
     <string name="model_status_ready">%1$s · %2$s · %3$s</string>
     <string name="model_status_error">模型错误：%1$s</string>
     <string name="import_model">导入模型包（ZIP）</string>
-    <string name="uninstall_model">卸载当前模型</string>
     <string name="model_import_success">已导入模型：%1$s</string>
     <string name="model_import_failed">导入失败：%1$s</string>
-    <string name="model_uninstalled">已卸载模型</string>
     <string name="use_punctuation">标点与文本规范化</string>
     <string name="use_punctuation_description">自动添加标点，并把口述数字转换为书写形式</string>
     <string name="use_auto_correction">自动纠错</string>
@@ -34,6 +32,7 @@
     <string name="rule_to_hint">替换后</string>
     <string name="add_rule">添加规则</string>
     <string name="delete_rule">删除规则</string>
+    <string name="backup_settings">备份设置</string>
     <string name="export_settings">导出设置</string>
     <string name="import_settings">导入设置</string>
     <string name="settings_exported">设置已导出</string>
@@ -107,8 +106,8 @@
     <string name="open_third_party_notices">查看第三方声明</string>
     <string name="open_model_attribution">查看模型归属</string>
     <string name="open_onnx_notices">查看 ONNX Runtime 声明</string>
-    <string name="open_model_market">模型市场</string>
-    <string name="model_market_title">模型市场</string>
+    <string name="open_model_market">模型管理</string>
+    <string name="model_market_title">模型管理</string>
     <string name="model_market_description">从官方发布页下载模型，文件保存在本机，安装后可在设置页切换。</string>
     <string name="model_market_empty">当前没有可下载的模型。</string>
     <string name="market_download_install">下载并安装</string>
@@ -117,6 +116,11 @@
     <string name="market_installed">已安装</string>
     <string name="market_not_installable">该模型暂不支持一键安装</string>
     <string name="market_bundled_punctuation">应用已内置标点模型</string>
+    <string name="market_bundled_uninstalled">已卸载：文件仍在安装包内，可随时恢复。</string>
+    <string name="market_restore">恢复</string>
+    <string name="market_model_restored">已恢复 %1$s</string>
+    <string name="market_download_url">下载地址：%1$s</string>
+    <string name="market_delete_bundled_message">卸载后该模型不再出现在可选模型里。文件仍随安装包保留，可以随时在这里恢复。</string>
     <string name="market_download_confirm_title">下载模型？</string>
     <string name="market_download_confirm_message">来源：%1$s\n大小：%2$s\n许可证：%3$s</string>
     <string name="market_downloading">正在下载 %1$d%%</string>
@@ -134,7 +138,6 @@
     <string name="market_model_deleted">已删除模型</string>
     <string name="market_license">许可证：%1$s</string>
     <string name="voice_settings">设置</string>
-    <string name="fix_last_segment">修正上一段语音</string>
     <string name="market_bundled">已内置</string>
     <string name="market_switch_current">切换为当前模型</string>
     <string name="asr_provider">推理后端</string>
@@ -147,6 +150,8 @@
     <string name="punctuation_mode_keep">保留模型原有标点（默认）</string>
     <string name="punctuation_mode_smart">智能标点（调用标点模型）</string>
     <string name="punctuation_mode_auto">模型输出原样</string>
+    <string name="sentence_end_period">完整句子加句号</string>
+    <string name="sentence_end_period_description">智能标点模式下，仅完整句子自动补句末句号；短语不会添加句号。</string>
     <string name="debug_mode">调试记录</string>
     <string name="debug_mode_description">在本机保存识别原始文本与最终文本，便于排查问题</string>
     <string name="debug_save_audio">调试时同时保存录音</string>

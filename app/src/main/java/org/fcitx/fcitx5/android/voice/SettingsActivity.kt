@@ -46,6 +46,7 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var vadSensitivitySpinner: Spinner
     private lateinit var endpointSilenceSpinner: Spinner
     private lateinit var punctuationModeSpinner: Spinner
+    private lateinit var sentenceEndPeriodSwitch: MaterialSwitch
     private lateinit var asrProviderSpinner: Spinner
     private lateinit var audioSourceSpinner: Spinner
     private lateinit var echoCancellationSwitch: MaterialSwitch
@@ -157,7 +158,6 @@ class SettingsActivity : AppCompatActivity() {
         findViewById<Button>(R.id.import_model).setOnClickListener {
             importModelLauncher.launch(arrayOf("application/zip", "application/x-zip-compressed", "*/*"))
         }
-        findViewById<Button>(R.id.uninstall_model).setOnClickListener { uninstallSelectedModel() }
         findViewById<Button>(R.id.open_model_market).setOnClickListener {
             startActivity(Intent(this, ModelMarketActivity::class.java))
         }
@@ -206,6 +206,7 @@ class SettingsActivity : AppCompatActivity() {
         vadSensitivitySpinner = findViewById(R.id.vad_sensitivity)
         endpointSilenceSpinner = findViewById(R.id.endpoint_silence)
         punctuationModeSpinner = findViewById(R.id.punctuation_mode)
+        sentenceEndPeriodSwitch = findViewById(R.id.sentence_end_period)
         asrProviderSpinner = findViewById(R.id.asr_provider)
         audioSourceSpinner = findViewById(R.id.audio_source)
         echoCancellationSwitch = findViewById(R.id.echo_cancellation)
@@ -320,6 +321,7 @@ class SettingsActivity : AppCompatActivity() {
         asrProviderSpinner.setSelection(PROVIDER_CODES.indexOf(settings.provider).coerceAtLeast(0))
         audioSourceSpinner.setSelection(AUDIO_SOURCE_MODES.indexOf(settings.audioSource).coerceAtLeast(0))
         echoCancellationSwitch.isChecked = settings.echoCancellation
+        sentenceEndPeriodSwitch.isChecked = settings.sentenceEndPeriod
         debugModeSwitch.isChecked = settings.debugModeEnabled
         debugSaveAudioSwitch.isChecked = settings.debugSaveAudio
         autoCorrectionSwitch.isChecked = settings.useAutoCorrection
@@ -347,6 +349,7 @@ class SettingsActivity : AppCompatActivity() {
             useAutoCorrection = autoCorrectionSwitch.isChecked,
             correctionRules = correctionRules,
             punctuationMode = if (punctuationOn) lastPunctuationMode else PunctuationMode.OFF,
+            sentenceEndPeriod = sentenceEndPeriodSwitch.isChecked,
             capitalization = stored.capitalization,
             provider = PROVIDER_CODES.getOrNull(asrProviderSpinner.selectedItemPosition) ?: "cpu",
             numThreads = stored.numThreads,
@@ -368,7 +371,6 @@ class SettingsActivity : AppCompatActivity() {
             withContext(Dispatchers.Main) {
                 installedModels = models
                 modelSpinner.isEnabled = models.isNotEmpty()
-                findViewById<Button>(R.id.uninstall_model).isEnabled = models.isNotEmpty()
                 modelSpinner.adapter = ArrayAdapter(
                     this@SettingsActivity,
                     android.R.layout.simple_spinner_item,
@@ -400,25 +402,6 @@ class SettingsActivity : AppCompatActivity() {
             model.languages.ifBlank { getString(R.string.status_asr_unavailable) },
             if (punctuationInstalled) getString(R.string.use_punctuation) else getString(R.string.status_asr_unavailable),
         )
-    }
-
-    private fun uninstallSelectedModel() {
-        val model = installedModels.getOrNull(modelSpinner.selectedItemPosition) ?: return
-        if (model.isBundled) {
-            Toast.makeText(this, R.string.model_uninstall_bundled_blocked, Toast.LENGTH_SHORT).show()
-            return
-        }
-        lifecycleScope.launch(Dispatchers.IO) {
-            try {
-                ModelManager(this@SettingsActivity).uninstall(model.id)
-                withContext(Dispatchers.Main) {
-                    refreshModels(BundledModels.SENSE_VOICE.id)
-                    Toast.makeText(this@SettingsActivity, R.string.model_uninstalled, Toast.LENGTH_SHORT).show()
-                }
-            } catch (error: Throwable) {
-                Log.w(TAG, "MODEL_UNINSTALL_FAILED", error)
-            }
-        }
     }
 
     /**
@@ -623,6 +606,6 @@ class SettingsActivity : AppCompatActivity() {
         private const val GITHUB_REPOSITORY_URL = "https://github.com/sterraMind/fcitx5-voice"
         private val VAD_THRESHOLDS = floatArrayOf(0.15f, AsrSettings.DEFAULT_VAD_THRESHOLD, 0.4f)
         private val ENDPOINT_SILENCE_SECONDS =
-            floatArrayOf(0.5f, AsrSettings.DEFAULT_VAD_MIN_SILENCE_SECONDS, 1f, 1.5f)
+            floatArrayOf(0.3f, AsrSettings.DEFAULT_VAD_MIN_SILENCE_SECONDS, 0.7f, 1f, 1.5f)
     }
 }

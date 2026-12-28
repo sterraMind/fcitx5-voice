@@ -148,6 +148,7 @@ internal data class AsrSettings(
     val useAutoCorrection: Boolean = true,
     val correctionRules: List<CorrectionRule> = emptyList(),
     val punctuationMode: PunctuationMode = PunctuationMode.KEEP,
+    val sentenceEndPeriod: Boolean = false,
     val capitalization: CapitalizationMode = CapitalizationMode.AS_SPOKEN,
     val provider: String = "cpu",
     val numThreads: Int = 2,
@@ -161,7 +162,7 @@ internal data class AsrSettings(
 
     companion object {
         const val DEFAULT_VAD_THRESHOLD = 0.25f
-        const val DEFAULT_VAD_MIN_SILENCE_SECONDS = 0.7f
+        const val DEFAULT_VAD_MIN_SILENCE_SECONDS = 0.5f
         val DEFAULT = AsrSettings()
 
         fun fromStoredValues(
@@ -175,6 +176,7 @@ internal data class AsrSettings(
             correctionRules: String? = "",
             memoryLexicon: String? = "",
             punctuationModeCode: String? = PunctuationMode.KEEP.code,
+            sentenceEndPeriod: Boolean = false,
             capitalizationCode: String? = CapitalizationMode.AS_SPOKEN.code,
             provider: String? = "cpu",
             numThreads: Int = 2,
@@ -197,6 +199,7 @@ internal data class AsrSettings(
                     memoryLexicon?.let(TextNormalizer::parseRules).orEmpty()
                 ).distinct(),
             punctuationMode = PunctuationMode.fromCode(punctuationModeCode),
+            sentenceEndPeriod = sentenceEndPeriod,
             capitalization = CapitalizationMode.fromCode(capitalizationCode),
             provider = when (provider) {
                 "qnn", "nnapi" -> provider
@@ -235,6 +238,7 @@ internal class AppSettings(context: Context) {
         correctionRules = preferences.getString(KEY_CORRECTION_RULES, ""),
         memoryLexicon = preferences.getString(KEY_MEMORY_LEXICON, ""),
         punctuationModeCode = preferences.getString(KEY_PUNCTUATION_MODE, PunctuationMode.KEEP.code),
+        sentenceEndPeriod = preferences.getBoolean(KEY_SENTENCE_END_PERIOD, false),
         capitalizationCode = preferences.getString(KEY_CAPITALIZATION, CapitalizationMode.AS_SPOKEN.code),
         provider = preferences.getString(KEY_PROVIDER, "cpu"),
         numThreads = preferences.getInt(KEY_NUM_THREADS, 2),
@@ -275,6 +279,7 @@ internal class AppSettings(context: Context) {
             // Legacy key cleared: entries are migrated into correction_rules on load.
             .putString(KEY_MEMORY_LEXICON, "")
             .putString(KEY_PUNCTUATION_MODE, settings.punctuationMode.code)
+            .putBoolean(KEY_SENTENCE_END_PERIOD, settings.sentenceEndPeriod)
             .putString(KEY_CAPITALIZATION, settings.capitalization.code)
             .putString(KEY_PROVIDER, settings.provider)
             .putInt(KEY_NUM_THREADS, settings.numThreads)
@@ -298,6 +303,7 @@ internal class AppSettings(context: Context) {
         const val KEY_CORRECTION_RULES = "correction_rules"
         const val KEY_MEMORY_LEXICON = "memory_lexicon"
         const val KEY_PUNCTUATION_MODE = "punctuation_mode"
+        const val KEY_SENTENCE_END_PERIOD = "sentence_end_period"
         const val KEY_CAPITALIZATION = "capitalization"
         const val KEY_PROVIDER = "asr_provider"
         const val KEY_NUM_THREADS = "asr_num_threads"

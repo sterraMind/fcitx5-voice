@@ -18,10 +18,8 @@
     <string name="model_status_ready">%1$s · %2$s · %3$s</string>
     <string name="model_status_error">모델 오류: %1$s</string>
     <string name="import_model">모델 패키지 가져오기(ZIP)</string>
-    <string name="uninstall_model">선택한 모델 삭제</string>
     <string name="model_import_success">모델을 가져왔습니다: %1$s</string>
     <string name="model_import_failed">가져오기 실패: %1$s</string>
-    <string name="model_uninstalled">모델을 삭제했습니다</string>
     <string name="use_punctuation">문장부호 및 텍스트 정규화</string>
     <string name="use_punctuation_description">문장부호를 추가하고 구술된 숫자를 서면 표기로 변환합니다</string>
     <string name="use_auto_correction">자동 교정</string>
@@ -34,6 +32,7 @@
     <string name="rule_to_hint">바꿀 내용</string>
     <string name="add_rule">규칙 추가</string>
     <string name="delete_rule">규칙 삭제</string>
+    <string name="backup_settings">설정 백업</string>
     <string name="export_settings">설정 내보내기</string>
     <string name="import_settings">설정 가져오기</string>
     <string name="settings_exported">설정을 내보냈습니다</string>
@@ -107,8 +106,8 @@
     <string name="open_third_party_notices">제3자 고지 보기</string>
     <string name="open_model_attribution">모델 출처 보기</string>
     <string name="open_onnx_notices">ONNX Runtime 고지 보기</string>
-    <string name="open_model_market">모델 마켓</string>
-    <string name="model_market_title">모델 마켓</string>
+    <string name="open_model_market">모델 관리</string>
+    <string name="model_market_title">모델 관리</string>
     <string name="model_market_description">공식 릴리스 페이지에서 모델을 다운로드합니다. 파일은 기기에 저장되며 설정 화면에서 전환할 수 있습니다.</string>
     <string name="model_market_empty">현재 다운로드할 수 있는 모델이 없습니다.</string>
     <string name="market_download_install">다운로드 및 설치</string>
@@ -117,6 +116,11 @@
     <string name="market_installed">설치됨</string>
     <string name="market_not_installable">이 모델은 원클릭 설치를 지원하지 않습니다</string>
     <string name="market_bundled_punctuation">이 앱에는 내장 문장부호 모델이 포함되어 있습니다</string>
+    <string name="market_bundled_uninstalled">삭제됨: 파일은 앱 안에 남아 있으며 언제든 복원할 수 있습니다.</string>
+    <string name="market_restore">복원</string>
+    <string name="market_model_restored">%1$s 복원됨</string>
+    <string name="market_download_url">다운로드 URL: %1$s</string>
+    <string name="market_delete_bundled_message">이 모델은 선택 목록에서 사라집니다. 파일은 앱 안에 남아 있어 여기서 언제든 복원할 수 있습니다.</string>
     <string name="market_download_confirm_title">모델을 다운로드할까요?</string>
     <string name="market_download_confirm_message">출처: %1$s\n크기: %2$s\n라이선스: %3$s</string>
     <string name="market_downloading">다운로드 중 %1$d%%</string>
@@ -134,7 +138,6 @@
     <string name="market_model_deleted">모델을 삭제했습니다</string>
     <string name="market_license">라이선스: %1$s</string>
     <string name="voice_settings">설정</string>
-    <string name="fix_last_segment">마지막 음성 입력 수정</string>
     <string name="market_bundled">내장됨</string>
     <string name="market_switch_current">현재 모델로 전환</string>
     <string name="asr_provider">추론 백엔드</string>
@@ -147,6 +150,8 @@
     <string name="punctuation_mode_keep">모델 문장부호 유지(기본)</string>
     <string name="punctuation_mode_smart">스마트 문장부호(문장부호 모델 사용)</string>
     <string name="punctuation_mode_auto">모델 출력 그대로</string>
+    <string name="sentence_end_period">완전한 문장에 마침표 추가</string>
+    <string name="sentence_end_period_description">스마트 구두점 모드에서 완전한 문장에만 문장 끝 마침표를 추가하며 짧은 구에는 추가하지 않습니다.</string>
     <string name="debug_mode">디버그 로그</string>
     <string name="debug_mode_description">문제 해결을 위해 원본 인식 텍스트와 최종 텍스트를 기기에 저장합니다</string>
     <string name="debug_save_audio">디버그 로그에 음성도 저장</string>

@@ -71,7 +71,27 @@ internal class TextPostProcessor(
                 TextNormalizer.normalize(if (mode == PunctuationMode.SMART) tidySmartPunctuation(fromModel) else fromModel, rules)
             }
         }
-        return applyCapitalization(TextNormalizer.stripTrailingPeriod(punctuated))
+        return applyCapitalization(finalizePunctuation(punctuated, containsHan))
+    }
+
+    /**
+     * By default no sentence-ending period is inserted, matching voice-input conventions.
+     * When the user opts in, SMART mode adds/keeps a period only for a complete Chinese
+     * sentence (at least 8 content characters or an internal clause comma).
+     */
+    private fun finalizePunctuation(text: String, containsHan: Boolean): String {
+        val trimmed = text.trim()
+        if (!settings.sentenceEndPeriod || settings.effectivePunctuationMode != PunctuationMode.SMART || !containsHan) {
+            return TextNormalizer.stripTrailingPeriod(trimmed)
+        }
+        val contentLength = trimmed.count { !it.isWhitespace() && it !in "，。！？；：、,.!?;:" }
+        val hasClause = trimmed.contains('，') || trimmed.contains(',')
+        val completeSentence = contentLength >= 8 || hasClause
+        return when {
+            !completeSentence -> TextNormalizer.stripTrailingPeriod(trimmed)
+            trimmed.endsWith('。') || trimmed.endsWith('！') || trimmed.endsWith('？') -> trimmed
+            else -> "$trimmed。"
+        }
     }
 
     fun release() {

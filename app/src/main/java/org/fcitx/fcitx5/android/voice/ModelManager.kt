@@ -20,16 +20,23 @@ internal data class ResolvedModel(
 internal class ModelManager(private val context: Context) {
     private val modelsRoot = File(context.filesDir, MODELS_DIRECTORY)
     private val customManifestsRoot = File(modelsRoot, CUSTOM_MANIFESTS_DIRECTORY)
+    private val modelStatePrefs = context.getSharedPreferences(MODEL_STATE_PREFS, Context.MODE_PRIVATE)
 
     fun installedAsrModels(): List<CatalogModel> =
-        BundledModels.ASR_MODELS.filter { model ->
-            runCatching { verifyAssets(model) }
-                .onFailure { Log.w(TAG, "MODEL_ASSET_VERIFY_FAILED id=${model.id}", it) }
-                .getOrDefault(false)
-        } + customManifests().map { it.definition }
+        BundledModels.ASR_MODELS.filter { model -> !isDisabled(model.id) }
+            .filter { model ->
+                runCatching { verifyAssets(model) }
+                    .onFailure { Log.w(TAG, "MODEL_ASSET_VERIFY_FAILED id=${model.id}", it) }
+                    .getOrDefault(false)
+            } + customManifests().map { it.definition }
+
+    /** True when the user uninstalled this model; bundled models stay inside the APK and can be [restore]d. */
+    fun isDisabled(id: String): Boolean = modelStatePrefs.getBoolean(disabledKey(id), false)
 
     fun isInstalled(definition: CatalogModel): Boolean =
-        if (definition.isBundled && definition.assetDir != null) {
+        if (isDisabled(definition.id)) {
+            false
+        } else if (definition.isBundled && definition.assetDir != null) {
             runCatching { verifyAssets(definition) }.getOrDefault(false)
         } else {
             verify(definition, modelDirectory(definition.id))
@@ -38,6 +45,9 @@ internal class ModelManager(private val context: Context) {
     fun resolve(definition: CatalogModel): ResolvedModel {
         val assetDir = definition.assetDir
         if (definition.isBundled && assetDir != null) {
+            check(!isDisabled(definition.id)) {
+                "Bundled model ${definition.id} was uninstalled by the user"
+            }
             check(verifyAssets(definition)) {
                 "Bundled model ${definition.id} failed asset verification"
             }
@@ -72,18 +82,38 @@ internal class ModelManager(private val context: Context) {
 
     fun punctuationModel(): ResolvedModel = resolve(BundledModels.PUNCTUATION)
 
+    /**
+     * One entry point for every model id. Bundled models cannot leave the APK, so uninstalling
+     * them removes any private copy and records a disabled flag that [installedAsrModels] and
+     * [resolve] honour until [restore] is called. Downloaded models are deleted for good.
+     */
     fun uninstall(id: String) {
-        val bundled = BundledModels.ASR_MODELS.firstOrNull { it.id == id }
-            ?: BundledModels.PUNCTUATION.takeIf { it.id == id }
-        require(bundled == null) {
-            "Bundled model $id ships inside the APK and cannot be uninstalled"
-        }
+        val bundled = bundledDefinition(id)
         val directory = modelDirectory(id)
         if (directory.exists() && !directory.deleteRecursively()) {
             throw IllegalStateException("Cannot delete model $id")
         }
         customManifestFile(id).takeIf(File::exists)?.delete()
+        if (bundled != null) {
+            modelStatePrefs.edit().putBoolean(disabledKey(id), true).apply()
+        }
+        Log.i(TAG, "MODEL_UNINSTALL id=$id bundled=${bundled != null}")
     }
+
+    /** Re-enables a bundled model the user uninstalled; its files never left the APK assets. */
+    fun restore(id: String): CatalogModel {
+        val bundled = bundledDefinition(id)
+            ?: throw IllegalArgumentException("Only bundled models can be restored: $id")
+        modelStatePrefs.edit().remove(disabledKey(id)).apply()
+        Log.i(TAG, "MODEL_RESTORE id=$id")
+        return bundled
+    }
+
+    private fun bundledDefinition(id: String): CatalogModel? =
+        BundledModels.ASR_MODELS.firstOrNull { it.id == id }
+            ?: BundledModels.PUNCTUATION.takeIf { it.id == id }
+
+    private fun disabledKey(id: String): String = DISABLED_KEY_PREFIX + id
 
     /** Imports a user-supplied ZIP containing `manifest.json` and the model files it declares. */
     fun importZip(uri: Uri): CatalogModel {
@@ -253,6 +283,8 @@ internal class ModelManager(private val context: Context) {
         const val CUSTOM_MANIFESTS_DIRECTORY = "custom-manifests"
         const val ASSET_VERIFICATION_PREFS = "model_asset_verification"
         const val ASSET_VERIFICATION_MARKER = "verified"
+        const val MODEL_STATE_PREFS = "model_state"
+        const val DISABLED_KEY_PREFIX = "disabled_"
         const val BUFFER_SIZE = 64 * 1024
         const val MAX_MANIFEST_BYTES = 64L * 1024
         const val MAX_FILE_BYTES = 2048L * 1024 * 1024

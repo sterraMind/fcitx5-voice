@@ -24,6 +24,8 @@ internal data class MarketModel(
     val license: String,
     val licenseUrl: String,
     val sourceUrl: String,
+    /** Direct address of the upstream model package for models that ship inside the APK; empty when n/a. */
+    val downloadUrl: String = "",
     val tags: List<String> = emptyList(),
     val files: List<MarketFile>,
 )

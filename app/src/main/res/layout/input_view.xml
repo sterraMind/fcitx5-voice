@@ -14,7 +14,8 @@
             android:background="@drawable/icon_button_background"
             android:contentDescription="@string/return_to_previous_input_method"
             android:padding="12dp"
-            android:src="@drawable/ic_arrow_back"/>
+            android:src="@drawable/ic_arrow_back"
+            android:tooltipText="@string/return_to_previous_input_method"/>
 
     <ImageButton
             android:id="@+id/delete"
@@ -26,20 +27,8 @@
             android:background="@drawable/icon_button_background"
             android:contentDescription="@string/delete_previous_character"
             android:padding="12dp"
-            android:src="@drawable/ic_backspace"/>
-
-    <!-- Same right edge as delete, stacked below it. -->
-    <ImageButton
-            android:id="@+id/enter"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:layout_gravity="end|top"
-            android:layout_marginTop="76dp"
-            android:layout_marginEnd="16dp"
-            android:background="@drawable/icon_button_background"
-            android:contentDescription="@string/send_or_enter"
-            android:padding="12dp"
-            android:src="@drawable/ic_enter"/>
+            android:src="@drawable/ic_backspace"
+            android:tooltipText="@string/delete_previous_character"/>
 
     <!-- Bottom-left corner: opens the voice input settings screen. -->
     <ImageButton
@@ -52,20 +41,22 @@
             android:background="@drawable/icon_button_background"
             android:contentDescription="@string/voice_settings"
             android:padding="12dp"
-            android:src="@drawable/ic_settings"/>
+            android:src="@drawable/ic_settings"
+            android:tooltipText="@string/voice_settings"/>
 
-    <!-- Bottom-right corner: turns the last committed voice segment back into editable composing text. -->
+    <!-- Bottom-right corner: send the composed text or insert a line break. -->
     <ImageButton
-            android:id="@+id/fix"
+            android:id="@+id/enter"
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:layout_gravity="bottom|end"
             android:layout_marginEnd="16dp"
             android:layout_marginBottom="16dp"
             android:background="@drawable/icon_button_background"
-            android:contentDescription="@string/fix_last_segment"
+            android:contentDescription="@string/send_or_enter"
             android:padding="12dp"
-            android:src="@drawable/ic_edit"/>
+            android:src="@drawable/ic_enter"
+            android:tooltipText="@string/send_or_enter"/>
 
     <LinearLayout
             android:layout_width="match_parent"

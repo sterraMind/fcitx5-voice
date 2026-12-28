@@ -64,6 +64,7 @@ class ModelMarketActivity : AppCompatActivity() {
         val metaView = card.findViewById<TextView>(R.id.market_item_meta)
         val descriptionView = card.findViewById<TextView>(R.id.market_item_description)
         val licenseView = card.findViewById<TextView>(R.id.market_item_license)
+        val downloadView = card.findViewById<TextView>(R.id.market_item_download)
         val noteView = card.findViewById<TextView>(R.id.market_item_note)
         val actionsView = card.findViewById<LinearLayout>(R.id.market_item_actions)
         val progressGroup = card.findViewById<LinearLayout>(R.id.market_item_progress)
@@ -92,28 +93,51 @@ class ModelMarketActivity : AppCompatActivity() {
         } else {
             licenseView.visibility = View.GONE
         }
+        if (model.downloadUrl.isNotBlank()) {
+            // Bundled models have no per-file download; show where the upstream package lives instead.
+            downloadView.text =
+                getString(R.string.market_download_url, Uri.parse(model.downloadUrl).host ?: model.downloadUrl)
+            downloadView.visibility = View.VISIBLE
+            downloadView.setOnClickListener { openUrl(model.downloadUrl) }
+        } else {
+            downloadView.visibility = View.GONE
+        }
 
         when {
             isBundled(model) -> {
                 failures.remove(model.id)
-                val isCurrent = AppSettings(this).load().modelId == model.id
-                noteView.text = getString(R.string.market_bundled)
-                noteView.visibility = View.VISIBLE
-                noteView.setTextColor(ContextCompat.getColor(this, R.color.settings_status_ok))
-                if (model.kind == ModelKind.ASR && !isCurrent) {
-                    // Bundled models live in the APK assets, so switching only
-                    // changes the stored modelId; nothing is downloaded.
-                    actionButton.text = getString(R.string.market_switch_current)
-                    actionButton.setOnClickListener { switchToModel(model) }
+                if (ModelManager(this).isDisabled(model.id)) {
+                    noteView.text = getString(R.string.market_bundled_uninstalled)
+                    noteView.visibility = View.VISIBLE
+                    noteView.setTextColor(ContextCompat.getColor(this, R.color.voice_text_secondary))
+                    actionButton.text = getString(R.string.market_restore)
+                    actionButton.setOnClickListener { restoreModel(model) }
                     secondaryButton.visibility = View.GONE
                 } else {
-                    actionsView.visibility = View.GONE
+                    val isCurrent = AppSettings(this).load().modelId == model.id
+                    noteView.text =
+                        if (model.kind == ModelKind.PUNCTUATION) getString(R.string.market_bundled_punctuation) else getString(R.string.market_bundled)
+                    noteView.visibility = View.VISIBLE
+                    noteView.setTextColor(ContextCompat.getColor(this, R.color.settings_status_ok))
+                    when {
+                        // Bundled models live in the APK assets, so switching only
+                        // changes the stored modelId; nothing is downloaded.
+                        model.kind == ModelKind.ASR && !isCurrent -> {
+                            actionButton.text = getString(R.string.market_switch_current)
+                            actionButton.setOnClickListener { switchToModel(model) }
+                        }
+                        model.kind == ModelKind.PUNCTUATION -> {
+                            actionButton.visibility = View.GONE
+                        }
+                        else -> {
+                            actionButton.visibility = View.GONE
+                        }
+                    }
+                    // Same entry point as downloaded models: ModelManager.uninstall(id).
+                    secondaryButton.visibility = View.VISIBLE
+                    secondaryButton.text = getString(R.string.market_delete)
+                    secondaryButton.setOnClickListener { confirmDelete(model) }
                 }
-            }
-            model.kind == ModelKind.PUNCTUATION -> {
-                noteView.text = getString(R.string.market_bundled_punctuation)
-                noteView.visibility = View.VISIBLE
-                actionsView.visibility = View.GONE
             }
             model.family == null -> {
                 noteView.text = getString(R.string.market_not_installable)
@@ -257,7 +281,7 @@ class ModelMarketActivity : AppCompatActivity() {
     private fun confirmDelete(model: MarketModel) {
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.market_delete_title)
-            .setMessage(R.string.market_delete_message)
+            .setMessage(if (isBundled(model)) R.string.market_delete_bundled_message else R.string.market_delete_message)
             .setPositiveButton(R.string.market_delete) { _, _ -> deleteModel(model) }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
@@ -271,7 +295,10 @@ class ModelMarketActivity : AppCompatActivity() {
                     val store = AppSettings(this@ModelMarketActivity)
                     val settings = store.load()
                     if (settings.modelId == model.id) {
-                        store.save(settings.copy(modelId = BundledModels.SENSE_VOICE.id))
+                        // Fall back to whatever is still installed; the settings page asks to
+                        // download a model when the list is empty.
+                        val fallback = ModelManager(this@ModelMarketActivity).installedAsrModels().firstOrNull()?.id
+                        store.save(settings.copy(modelId = fallback ?: settings.modelId))
                     }
                     Toast.makeText(
                         this@ModelMarketActivity,
@@ -282,6 +309,22 @@ class ModelMarketActivity : AppCompatActivity() {
                     // Same policy as SettingsActivity uninstall: keep the failure in the log only.
                     Log.w(TAG, "MODEL_DELETE_FAILED", it)
                 }
+                renderList()
+            }
+        }
+    }
+
+    private fun restoreModel(model: MarketModel) {
+        lifecycleScope.launch(Dispatchers.IO) {
+            val result = runCatching { ModelManager(this@ModelMarketActivity).restore(model.id) }
+            withContext(Dispatchers.Main) {
+                result.onSuccess {
+                    Toast.makeText(
+                        this@ModelMarketActivity,
+                        getString(R.string.market_model_restored, model.displayName),
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                }.onFailure { Log.w(TAG, "MODEL_RESTORE_FAILED", it) }
                 renderList()
             }
         }

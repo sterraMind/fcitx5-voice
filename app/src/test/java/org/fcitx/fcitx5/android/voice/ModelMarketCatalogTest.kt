@@ -38,4 +38,13 @@ class ModelMarketCatalogTest {
             }
         }
     }
+
+    @Test
+    fun bundledEntriesShipInsideTheApkAndNameTheirUpstreamPackage() {
+        ModelMarketCatalog.bundled.forEach { model ->
+            assertTrue("bundled files carry no download url: ${model.id}", model.files.all { it.urls.isEmpty() })
+            assertTrue("upstream package url for ${model.id}", model.downloadUrl.startsWith("https://"))
+            assertEquals(model.sizeBytes, model.files.sumOf { it.sizeBytes })
+        }
+    }
 }

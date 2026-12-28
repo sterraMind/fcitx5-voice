@@ -18,10 +18,8 @@
     <string name="model_status_ready">%1$s · %2$s · %3$s</string>
     <string name="model_status_error">モデルのエラー：%1$s</string>
     <string name="import_model">モデルパッケージを読み込む（ZIP）</string>
-    <string name="uninstall_model">選択中のモデルを削除</string>
     <string name="model_import_success">モデルを読み込みました：%1$s</string>
     <string name="model_import_failed">読み込みに失敗しました：%1$s</string>
-    <string name="model_uninstalled">モデルを削除しました</string>
     <string name="use_punctuation">句読点とテキスト正規化</string>
     <string name="use_punctuation_description">句読点の追加と、口述した数字などの書き起こし変換を行います</string>
     <string name="use_auto_correction">自動修正</string>
@@ -34,6 +32,7 @@
     <string name="rule_to_hint">置換後</string>
     <string name="add_rule">ルールを追加</string>
     <string name="delete_rule">ルールを削除</string>
+    <string name="backup_settings">バックアップ設定</string>
     <string name="export_settings">設定をエクスポート</string>
     <string name="import_settings">設定をインポート</string>
     <string name="settings_exported">設定をエクスポートしました</string>
@@ -107,8 +106,8 @@
     <string name="open_third_party_notices">サードパーティの通知を見る</string>
     <string name="open_model_attribution">モデルの帰属を見る</string>
     <string name="open_onnx_notices">ONNX Runtime の通知を見る</string>
-    <string name="open_model_market">モデルマーケット</string>
-    <string name="model_market_title">モデルマーケット</string>
+    <string name="open_model_market">モデル管理</string>
+    <string name="model_market_title">モデル管理</string>
     <string name="model_market_description">公式リリースページからモデルをダウンロードします。ファイルは端末内に保存され、設定画面で切り替えられます。</string>
     <string name="model_market_empty">現在ダウンロードできるモデルはありません。</string>
     <string name="market_download_install">ダウンロードしてインストール</string>
@@ -117,6 +116,11 @@
     <string name="market_installed">インストール済み</string>
     <string name="market_not_installable">このモデルはワンタップインストールに対応していません</string>
     <string name="market_bundled_punctuation">句読点モデルはアプリに内蔵されています</string>
+    <string name="market_bundled_uninstalled">削除済み：ファイルはアプリ内に残っており、いつでも復元できます。</string>
+    <string name="market_restore">復元</string>
+    <string name="market_model_restored">%1$s を復元しました</string>
+    <string name="market_download_url">ダウンロードURL：%1$s</string>
+    <string name="market_delete_bundled_message">このモデルは選択対象から外れます。ファイルはアプリ内に残るため、ここからいつでも復元できます。</string>
     <string name="market_download_confirm_title">モデルをダウンロードしますか？</string>
     <string name="market_download_confirm_message">提供元：%1$s\nサイズ：%2$s\nライセンス：%3$s</string>
     <string name="market_downloading">ダウンロード中 %1$d%%</string>
@@ -134,7 +138,6 @@
     <string name="market_model_deleted">モデルを削除しました</string>
     <string name="market_license">ライセンス：%1$s</string>
     <string name="voice_settings">設定</string>
-    <string name="fix_last_segment">直前の音声入力を修正</string>
     <string name="market_bundled">内蔵済み</string>
     <string name="market_switch_current">現在のモデルに切り替える</string>
     <string name="asr_provider">推論バックエンド</string>
@@ -147,6 +150,8 @@
     <string name="punctuation_mode_keep">モデルの句読点を保持（デフォルト）</string>
     <string name="punctuation_mode_smart">スマート句読点（句読点モデル使用）</string>
     <string name="punctuation_mode_auto">モデル出力そのまま</string>
+    <string name="sentence_end_period">完全な文に句点を追加</string>
+    <string name="sentence_end_period_description">スマート句読点モードでは、完全な文のみ文末に句点を付けます。短いフレーズには付けません。</string>
     <string name="debug_mode">デバッグログ</string>
     <string name="debug_mode_description">トラブルシューティングのため、認識の生テキストと最終テキストを端末に保存します</string>
     <string name="debug_save_audio">デバッグログに音声も保存する</string>

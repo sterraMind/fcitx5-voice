@@ -20,7 +20,6 @@ import android.view.View
 import android.view.ViewConfiguration
 import android.view.animation.LinearInterpolator
 import android.view.inputmethod.EditorInfo
-import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputMethodManager
 import android.widget.ImageButton
 import androidx.core.content.ContextCompat
@@ -63,9 +62,6 @@ class VoiceInputMethodService : InputMethodService() {
     private var longPressTriggered = false
     private var deletePressed = false
     private var deleteRepeating = false
-    private var fixButton: ImageButton? = null
-    private var fixingSegment = false
-    private val committedTracker = CommittedSegmentTracker()
 
     /**
      * 已初始化识别引擎的 LRU 缓存（上限 2 个）：切回用过的模型时直接复用，不必重新加载 ONNX。
@@ -169,8 +165,6 @@ class VoiceInputMethodService : InputMethodService() {
         refreshInputViewIfUiChanged()
         inputSession++
         inputViewActive = true
-        committedTracker.reset()
-        fixingSegment = false
         reloadAsrIfSettingsChanged()
         if (::statusView.isInitialized && recorder().state == AudioRecorderState.IDLE && !recordingSessionActive) {
             renderIdleState()
@@ -216,9 +210,6 @@ class VoiceInputMethodService : InputMethodService() {
                 setOnTouchListener(::onMicrophoneTouch)
             }
             view.findViewById<ImageButton>(R.id.enter).setOnClickListener { sendEnterOrEditorAction() }
-            fixButton = view.findViewById<ImageButton>(R.id.fix).apply {
-                setOnClickListener { fixLastSegment() }
-            }
             view.findViewById<ImageButton>(R.id.settings_button).setOnClickListener {
                 startActivity(Intent(this, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }
@@ -233,8 +224,6 @@ class VoiceInputMethodService : InputMethodService() {
         recordingCancelled = false
         stopDeleteRepeat()
         stopSheen()
-        committedTracker.reset()
-        fixingSegment = false
         recorder().stop()
         resetAsr()
         super.onFinishInputView(finishingInput)
@@ -700,57 +689,9 @@ class VoiceInputMethodService : InputMethodService() {
             .getOrDefault(false)
         if (committed) {
             committedSegments++
-            committedTracker.record(text)
-            fixingSegment = false
             Log.i(TAG, "COMMIT_SUCCESS textLength=${text.length}")
         } else {
             Log.w(TAG, "COMMIT_FAILED reason=rejected textLength=${text.length}")
-            showStatus(text(R.string.status_result_not_committed), text(R.string.status_result_not_committed_hint))
-        }
-    }
-
-    /**
-     * 修正入口：把上一段已提交的语音结果转成可编辑的组合文本（composing text）。
-     * 再次点击则 finishComposingText 落字；失焦/会话切换时 tracker 已重置。
-     */
-    private fun fixLastSegment() {
-        val inputConnection = currentInputConnection ?: return
-        if (!inputViewActive) return
-        if (fixingSegment) {
-            inputConnection.finishComposingText()
-            fixingSegment = false
-            Log.i(TAG, "FIX_FINISH")
-            return
-        }
-        val segment = committedTracker.lastSegment()
-        if (segment.isNullOrEmpty()) {
-            Log.i(TAG, "FIX_IGNORED reason=no_segment")
-            return
-        }
-        val extracted = runCatching { inputConnection.getExtractedText(ExtractedTextRequest(), 0) }.getOrNull()
-        if (extracted == null) {
-            Log.w(TAG, "FIX_FAILED reason=no_extracted_text")
-            return
-        }
-        val end = extracted.selectionEnd
-        val start = end - segment.length
-        if (start < 0) {
-            Log.w(TAG, "FIX_FAILED reason=offset_out_of_range end=$end length=${segment.length}")
-            return
-        }
-        val started = runCatching {
-            inputConnection.beginBatchEdit()
-            try {
-                inputConnection.setComposingRegion(start, end)
-                inputConnection.setComposingText(segment, 1)
-            } finally {
-                inputConnection.endBatchEdit()
-            }
-        }.onFailure { Log.e(TAG, "FIX_FAILED reason=exception", it) }.isSuccess
-        fixingSegment = started
-        if (started) {
-            Log.i(TAG, "FIX_START length=${segment.length}")
-        } else {
             showStatus(text(R.string.status_result_not_committed), text(R.string.status_result_not_committed_hint))
         }
     }

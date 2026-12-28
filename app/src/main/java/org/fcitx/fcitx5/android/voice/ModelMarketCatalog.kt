@@ -58,6 +58,9 @@ internal object ModelMarketCatalog {
             license = "FunASR Model License v1.1",
             licenseUrl = "https://huggingface.co/FunAudioLLM/SenseVoiceSmall",
             sourceUrl = "https://huggingface.co/FunAudioLLM/SenseVoiceSmall",
+            downloadUrl =
+                "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/" +
+                    "sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17.tar.bz2",
             tags = listOf("built-in", "fast", "multilingual"),
             files = listOf(
                 bundledFile(
@@ -92,6 +95,9 @@ internal object ModelMarketCatalog {
             license = "Apache-2.0 (iic/punc_ct-transformer source model card)",
             licenseUrl = "https://modelscope.cn/models/iic/punc_ct-transformer_zh-cn-common-vocab272727-pytorch",
             sourceUrl = "https://modelscope.cn/models/iic/punc_ct-transformer_zh-cn-common-vocab272727-pytorch",
+            downloadUrl =
+                "https://github.com/k2-fsa/sherpa-onnx/releases/download/punctuation-models/" +
+                    "sherpa-onnx-punct-ct-transformer-zh-en-vocab272727-2024-04-12-int8.tar.bz2",
             tags = listOf("built-in", "punctuation"),
             files = listOf(
                 bundledFile(

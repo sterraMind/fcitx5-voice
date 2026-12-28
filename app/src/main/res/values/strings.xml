@@ -92,6 +92,7 @@
     <string name="return_to_previous_input_method">Return to previous keyboard</string>
     <string name="delete_previous_character">Delete previous character</string>
     <string name="send_or_enter">Send or new line</string>
+    <string name="space_key">Space</string>
     <string name="retry">Retry</string>
     <string name="about_section">About</string>
     <string name="about_version">Version %1$s (%2$d)</string>

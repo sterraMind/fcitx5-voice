@@ -141,6 +141,18 @@
                         android:background="@drawable/skeleton_sheen"/>
             </FrameLayout>
         </FrameLayout>
+
+        <!-- Space key: inserts a space character into the target field. -->
+        <ImageButton
+                android:id="@+id/space_key"
+                android:layout_width="168dp"
+                android:layout_height="48dp"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/space_key_background"
+                android:contentDescription="@string/space_key"
+                android:padding="12dp"
+                android:src="@drawable/ic_space"
+                android:tooltipText="@string/space_key"/>
     </LinearLayout>
 
 </FrameLayout>

@@ -92,6 +92,7 @@
     <string name="return_to_previous_input_method">이전 입력기로 돌아가기</string>
     <string name="delete_previous_character">이전 문자 삭제</string>
     <string name="send_or_enter">전송 또는 줄바꿈</string>
+    <string name="space_key">스페이스</string>
     <string name="retry">다시 시도</string>
     <string name="about_section">정보</string>
     <string name="about_version">버전 %1$s(%2$d)</string>

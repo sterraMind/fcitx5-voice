@@ -210,6 +210,9 @@ class VoiceInputMethodService : InputMethodService() {
                 setOnTouchListener(::onMicrophoneTouch)
             }
             view.findViewById<ImageButton>(R.id.enter).setOnClickListener { sendEnterOrEditorAction() }
+            view.findViewById<ImageButton>(R.id.space_key).setOnClickListener {
+                currentInputConnection?.commitText(" ", 1)
+            }
             view.findViewById<ImageButton>(R.id.settings_button).setOnClickListener {
                 startActivity(Intent(this, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }

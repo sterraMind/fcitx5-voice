@@ -92,6 +92,7 @@
     <string name="return_to_previous_input_method">返回原来的输入法</string>
     <string name="delete_previous_character">删除上一个字符</string>
     <string name="send_or_enter">发送或换行</string>
+    <string name="space_key">空格</string>
     <string name="retry">重试</string>
     <string name="about_section">关于</string>
     <string name="about_version">版本 %1$s（%2$d）</string>

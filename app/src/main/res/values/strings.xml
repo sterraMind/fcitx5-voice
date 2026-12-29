@@ -51,6 +51,10 @@
     <string name="use_itn_description">Convert spoken numbers and similar phrases into written form</string>
     <string name="advanced_section">Advanced</string>
     <string name="vad_section">Voice detection</string>
+    <string name="tab_general">General</string>
+    <string name="punctuation_section">Punctuation</string>
+    <string name="engine_section">Recognition engine</string>
+    <string name="debug_section">Debug</string>
     <string name="vad_sensitivity">Mic sensitivity</string>
     <string name="vad_sensitivity_description">Higher sensitivity picks up quieter speech, but also more background noise</string>
     <string name="endpoint_silence">Pause to commit</string>

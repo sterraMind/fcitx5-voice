@@ -10,6 +10,10 @@
     <color name="voice_mic_recording">#F2B8B5</color>
     <color name="voice_mic_disabled">#303238</color>
     <color name="voice_mic_disabled_content">#8E918F</color>
+    <!-- The thin ring around the microphone while it waits for a tap. -->
+    <color name="voice_mic_ring">#5D605F</color>
+    <!-- Secondary icons: gear and backspace step back so the microphone carries the eye. -->
+    <color name="voice_icon_muted">#9AA0A6</color>
     <color name="voice_wave_idle">#2E5D9F</color>
     <color name="voice_wave_recording">#F2B8B5</color>
     <color name="voice_sheen">#1FFFFFFF</color>

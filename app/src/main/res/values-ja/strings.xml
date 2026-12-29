@@ -51,6 +51,10 @@
     <string name="use_itn_description">数字などの口述を、より自然な表記に変換します</string>
     <string name="advanced_section">詳細設定</string>
     <string name="vad_section">音声検出</string>
+    <string name="tab_general">一般</string>
+    <string name="punctuation_section">句読点</string>
+    <string name="engine_section">認識エンジン</string>
+    <string name="debug_section">デバッグ</string>
     <string name="vad_sensitivity">マイク感度</string>
     <string name="vad_sensitivity_description">感度を上げると小さな声も拾いますが、周囲の騒音も入りやすくなります</string>
     <string name="endpoint_silence">区切りの無音時間</string>

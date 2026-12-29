@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!--
-        Voice panel height. Must match the Fcitx5 keyboard height on the same device,
-        otherwise the panel jumps when switching between the two.
-        Measure it with: adb shell dumpsys window windows | grep -A3 InputMethod
+        Voice panel height. Before v0.5 the root of input_view.xml was inflated with a
+        null parent, so this value never took effect and the panel was as tall as its
+        content: about 280dp. The panel now measures to this value exactly, so it is
+        set to the height users were used to. Changing it moves the panel top edge;
+        312dp would make the panel as tall as the Fcitx5 keyboard on a 1080x2340 phone.
     -->
-    <dimen name="voice_panel_height">312dp</dimen>
+    <dimen name="voice_panel_height">280dp</dimen>
 
     <!-- Corner radius scale. Small controls sit on the low steps, surfaces on the high ones. -->
     <dimen name="voice_radius_xs">4dp</dimen>
@@ -34,10 +36,16 @@
 
     <!-- Component sizes. -->
     <dimen name="voice_touch_target">48dp</dimen>
+    <!-- Space key width: the same width the space key had before v0.5. -->
+    <dimen name="voice_space_key_width">168dp</dimen>
+    <dimen name="voice_space_key_height">36dp</dimen>
     <dimen name="voice_icon_button_size">48dp</dimen>
     <dimen name="voice_icon_button_inset">12dp</dimen>
     <dimen name="voice_microphone_size">88dp</dimen>
     <dimen name="voice_microphone_inset">24dp</dimen>
+    <dimen name="voice_wave_frame_width">160dp</dimen>
+    <dimen name="voice_wave_frame_height">96dp</dimen>
+    <dimen name="voice_wave_height">64dp</dimen>
     <dimen name="voice_microphone_elevation">6dp</dimen>
     <dimen name="voice_control_height">52dp</dimen>
     <dimen name="voice_card_padding">20dp</dimen>

@@ -51,6 +51,10 @@
     <string name="use_itn_description">将口述数字等内容转换为更自然的书写格式</string>
     <string name="advanced_section">高级设置</string>
     <string name="vad_section">语音检测</string>
+    <string name="tab_general">常规</string>
+    <string name="punctuation_section">标点</string>
+    <string name="engine_section">识别引擎</string>
+    <string name="debug_section">调试</string>
     <string name="vad_sensitivity">收音灵敏度</string>
     <string name="vad_sensitivity_description">越灵敏越容易捕获轻声，也更容易受到环境噪音影响</string>
     <string name="endpoint_silence">停顿结束时长</string>

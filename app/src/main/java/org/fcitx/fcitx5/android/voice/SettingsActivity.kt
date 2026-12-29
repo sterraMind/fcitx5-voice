@@ -21,6 +21,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Spinner
+import android.widget.Space
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -29,6 +30,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.materialswitch.MaterialSwitch
+import com.google.android.material.bottomnavigation.BottomNavigationView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -57,8 +59,8 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var permissionAction: Button
     private lateinit var imeStatusIcon: ImageView
     private lateinit var permissionStatusIcon: ImageView
-    private lateinit var advancedContent: View
-    private lateinit var advancedChevron: View
+    private lateinit var generalScroll: View
+    private lateinit var advancedScroll: View
     private var installedModels: List<CatalogModel> = emptyList()
     private var correctionRules: List<CorrectionRule> = emptyList()
     // The punctuation-mode spinner offers KEEP/SMART/AUTO; OFF is derived from the master switch.
@@ -138,9 +140,13 @@ class SettingsActivity : AppCompatActivity() {
         AppCompatDelegate.setDefaultNightMode(settingsStore.loadUiTheme().appCompatMode)
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_settings)
-        configureEdgeToEdge(findViewById(R.id.settings_scroll))
+        configureEdgeToEdge(
+            findViewById(R.id.settings_root),
+            findViewById(R.id.settings_bottom_nav),
+        )
         bindViews()
         populateSpinners()
+        bindTabs()
         showSettings(settingsStore.load())
         showLlmSettings(settingsStore.loadLlmSettings())
         refreshModels()
@@ -169,7 +175,6 @@ class SettingsActivity : AppCompatActivity() {
         findViewById<Button>(R.id.open_ime_settings).setOnClickListener { openInputMethodSettings() }
         bindAboutAndLegal()
         findViewById<View>(R.id.settings_back).setOnClickListener { finish() }
-        findViewById<View>(R.id.advanced_toggle).setOnClickListener { toggleAdvancedSettings() }
 
         if (
             savedInstanceState == null &&
@@ -217,8 +222,24 @@ class SettingsActivity : AppCompatActivity() {
         permissionAction = findViewById(R.id.grant_permission)
         imeStatusIcon = findViewById(R.id.ime_status_icon)
         permissionStatusIcon = findViewById(R.id.permission_status_icon)
-        advancedContent = findViewById(R.id.advanced_content)
-        advancedChevron = findViewById(R.id.advanced_chevron)
+        generalScroll = findViewById(R.id.settings_scroll)
+        advancedScroll = findViewById(R.id.advanced_scroll)
+    }
+
+    /** Bottom bar with two pages: index 0 = general, 1 = advanced. Only one is attached at a time. */
+    private fun bindTabs() {
+        val nav = findViewById<BottomNavigationView>(R.id.settings_bottom_nav)
+        nav.setOnItemSelectedListener { item ->
+            showTab(if (item.itemId == R.id.page_advanced) 1 else 0)
+            true
+        }
+        showTab(if (nav.selectedItemId == R.id.page_advanced) 1 else 0)
+    }
+
+    private fun showTab(position: Int) {
+        val advanced = position == 1
+        generalScroll.visibility = if (advanced) View.GONE else View.VISIBLE
+        advancedScroll.visibility = if (advanced) View.VISIBLE else View.GONE
     }
 
     private fun populateSpinners() {
@@ -406,31 +427,39 @@ class SettingsActivity : AppCompatActivity() {
 
     /**
      * Row-based editor: each rule has a "before" field and an "after" field.
-     * Simple word/phrase replacement, no arrow syntax required.
+     * Rows live in their own container above the "add" button, so a newly added row
+     * always lands directly above the button instead of after it.
      */
     private fun showCorrectionRulesDialog() {
         val context = this
+        val dp = { value: Int -> (value * resources.displayMetrics.density).toInt() }
         val rows = ArrayList<Pair<EditText, EditText>>()
+        val rowsContainer = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         val container = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(48, 24, 48, 0)
+            setPadding(dp(20), dp(12), dp(20), 0)
         }
+        container.addView(rowsContainer)
+
+        fun fieldInput(value: String, hintRes: Int): EditText = EditText(context).apply {
+            setText(value)
+            hint = context.getString(hintRes)
+            isSingleLine = true
+            setTextSize(15f)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            setBackgroundResource(R.drawable.settings_field_background)
+        }
+
         fun addRow(from: String = "", to: String = "") {
             val row = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(0, 8, 0, 8)
+                setPadding(0, dp(4), 0, dp(4))
             }
-            val fromInput = EditText(context).apply {
-                setText(from)
-                hint = context.getString(R.string.rule_from_hint)
-                setSingleLine(true)
+            val fromInput = fieldInput(from, R.string.rule_from_hint).apply {
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             }
-            val toInput = EditText(context).apply {
-                setText(to)
-                hint = context.getString(R.string.rule_to_hint)
-                setSingleLine(true)
+            val toInput = fieldInput(to, R.string.rule_to_hint).apply {
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             }
             val remove = ImageButton(context).apply {
@@ -439,27 +468,34 @@ class SettingsActivity : AppCompatActivity() {
                 contentDescription = context.getString(R.string.delete_rule)
                 setOnClickListener {
                     rows.removeAll { it.first === fromInput }
-                    container.removeView(row)
+                    rowsContainer.removeView(row)
+                    // Never leave the dialog without an editable row.
+                    if (rows.isEmpty()) addRow()
                 }
             }
+            val gap = Space(context).apply {
+                layoutParams = LinearLayout.LayoutParams(dp(8), ViewGroup.LayoutParams.WRAP_CONTENT)
+            }
             row.addView(fromInput)
+            row.addView(gap)
             row.addView(toInput)
             row.addView(remove)
+            rowsContainer.addView(row)
             rows.add(fromInput to toInput)
-            container.addView(row)
         }
         correctionRules.forEach { addRow(it.from, it.to) }
         if (correctionRules.isEmpty()) addRow()
+
         val addButton = Button(context).apply {
             text = context.getString(R.string.add_rule)
             setOnClickListener { addRow() }
         }
         container.addView(addButton)
-        val scroll = ScrollView(context).apply { addView(container) }
-        AlertDialog.Builder(this)
+
+        val dialog = AlertDialog.Builder(this)
             .setTitle(R.string.correction_rules_title)
             .setMessage(R.string.correction_rules_hint)
-            .setView(scroll)
+            .setView(ScrollView(context).apply { addView(container) })
             .setPositiveButton(android.R.string.ok) { _, _ ->
                 correctionRules = rows.mapNotNull { (fromInput, toInput) ->
                     val from = fromInput.text.toString().trim()
@@ -469,7 +505,11 @@ class SettingsActivity : AppCompatActivity() {
                 settingsStore.save(readSettings())
             }
             .setNegativeButton(android.R.string.cancel, null)
-            .show()
+            .create()
+        // Keep the focused field visible while the soft keyboard covers the dialog.
+        @Suppress("DEPRECATION") // SOFT_INPUT_ADJUST_RESIZE has no WindowInsets-based replacement yet.
+        dialog.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        dialog.show()
     }
 
     private fun showLlmSettings(settings: LlmSettings) {
@@ -522,12 +562,6 @@ class SettingsActivity : AppCompatActivity() {
         label.setTextColor(color)
         icon.setImageResource(if (ok) R.drawable.ic_check_circle else R.drawable.ic_warning_circle)
         icon.imageTintList = ColorStateList.valueOf(color)
-    }
-
-    private fun toggleAdvancedSettings() {
-        val expand = advancedContent.visibility != View.VISIBLE
-        advancedContent.visibility = if (expand) View.VISIBLE else View.GONE
-        advancedChevron.animate().rotation(if (expand) 180f else 0f).setDuration(200L).start()
     }
 
     private fun isImeEnabled(): Boolean {

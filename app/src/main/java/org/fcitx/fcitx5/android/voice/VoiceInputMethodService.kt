@@ -780,11 +780,8 @@ class VoiceInputMethodService : InputMethodService() {
         microphoneButton.setImageResource(if (recording) R.drawable.ic_stop else R.drawable.ic_microphone)
         microphoneButton.imageTintList = ColorStateList.valueOf(
             getColor(
-                if (!enabled && !recording) {
-                    R.color.voice_mic_disabled_content
-                } else {
-                    R.color.voice_on_accent
-                },
+                // The icon always sits on a solid disc, so it takes the on-accent colour unless the button is disabled.
+                if (!enabled && !recording) R.color.voice_mic_disabled_content else R.color.voice_on_accent,
             ),
         )
         voiceWaveView.setWaveColor(

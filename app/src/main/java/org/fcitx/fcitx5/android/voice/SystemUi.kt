@@ -49,10 +49,34 @@ fun View.viewPadding(): PaddingValues =
 
 // enableEdgeToEdge() is the AndroidX path that covers every API level, including the transparent bars.
 // Its bar-colour setters live inside androidx.activity and are not app code.
-fun ComponentActivity.configureEdgeToEdge(rootView: View) {
+// A screen with a bottom bar passes it as [bottomInsetTarget]: the bar then draws behind the
+// navigation bar and keeps the inset as padding, so no blank strip sits under its surface.
+fun ComponentActivity.configureEdgeToEdge(rootView: View, bottomInsetTarget: View? = null) {
     enableEdgeToEdge()
     window.configureDisplayCutout()
-    rootView.applySystemBarPadding(rootView.viewPadding())
+    if (bottomInsetTarget == null) {
+        rootView.applySystemBarPadding(rootView.viewPadding())
+        return
+    }
+    val rootBase = rootView.viewPadding()
+    ViewCompat.setOnApplyWindowInsetsListener(rootView) { view, insets ->
+        val bars = insets.barInsets()
+        view.setPadding(
+            rootBase.left + bars.left,
+            rootBase.top + bars.top,
+            rootBase.right + bars.right,
+            rootBase.bottom,
+        )
+        insets
+    }
+    rootView.requestApplyInsets()
+    val barBase = bottomInsetTarget.viewPadding()
+    ViewCompat.setOnApplyWindowInsetsListener(bottomInsetTarget) { view, insets ->
+        val bars = insets.barInsets()
+        view.setPadding(barBase.left, barBase.top, barBase.right, barBase.bottom + bars.bottom)
+        insets
+    }
+    bottomInsetTarget.requestApplyInsets()
 }
 
 // ALWAYS keeps content in the notch area in both orientations. SHORT_EDGES is deprecated in Android 15.

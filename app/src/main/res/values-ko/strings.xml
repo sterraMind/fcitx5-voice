@@ -51,6 +51,10 @@
     <string name="use_itn_description">구술된 숫자 등을 더 자연스러운 표기로 변환합니다</string>
     <string name="advanced_section">고급 설정</string>
     <string name="vad_section">음성 감지</string>
+    <string name="tab_general">일반</string>
+    <string name="punctuation_section">문장 부호</string>
+    <string name="engine_section">인식 엔진</string>
+    <string name="debug_section">디버그</string>
     <string name="vad_sensitivity">마이크 감도</string>
     <string name="vad_sensitivity_description">감도가 높을수록 작은 목소리도 잡히지만, 주변 소음도 더 잘 들어옵니다</string>
     <string name="endpoint_silence">멈춤 후 입력 시간</string>

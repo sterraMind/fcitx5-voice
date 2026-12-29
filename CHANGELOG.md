@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- Renamed the product to Voxstroke; the applicationId and namespace are now `io.github.sterramind.voxstroke`. Installs as a new app next to the old one; uninstall the old Fcitx5 Voice build and re-enable the keyboard.
+- New launcher icon.
+- Repository moved to https://github.com/sterraMind/voxstroke.
+
 ## 0.4.1 (versionCode 12) — 2026-12-25
 
 ### Fixed

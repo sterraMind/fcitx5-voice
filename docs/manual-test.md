@@ -22,7 +22,7 @@ adb shell ime list -a
 Expected component:
 
 ```text
-org.fcitx.fcitx5.android.voice/.VoiceInputMethodService
+io.github.sterramind.voxstroke/.VoiceInputMethodService
 ```
 
 Enable the IME from Android's keyboard/input-method settings. Do not replace the user's default input method through ADB without explicit confirmation.
@@ -31,24 +31,24 @@ Enable the IME from Android's keyboard/input-method settings. Do not replace the
 
 1. Open Fcitx5 Android settings.
 2. Enable **显示语音输入按钮**.
-3. If the version exposes a preferred voice-input selector, choose **Fcitx5 Voice**.
+3. If the version exposes a preferred voice-input selector, choose **Voxstroke**.
 4. Open a normal, non-password text field.
 5. Confirm Fcitx5 shows the voice-input button.
-6. Tap it and confirm Android switches to **Fcitx5 Voice**.
+6. Tap it and confirm Android switches to **Voxstroke**.
 
 Capture diagnostics if discovery or switching fails:
 
 ```bash
 adb shell ime list -a
-adb shell dumpsys input_method > /tmp/fcitx5-sensevoice-input-method.txt
-adb logcat -d -v threadtime > /tmp/fcitx5-sensevoice-logcat.txt
+adb shell dumpsys input_method > /tmp/voxstroke-input-method.txt
+adb logcat -d -v threadtime > /tmp/voxstroke-logcat.txt
 ```
 
 Do not continue to microphone or ASR implementation if this integration check fails.
 
 ## Settings
 
-1. Open **Fcitx5 Voice** from the Android launcher.
+1. Open **Voxstroke** from the Android launcher.
 2. Confirm the **识别模型** section lists the bundled SenseVoice model and offers **导入模型包（ZIP）**.
 3. Confirm automatic punctuation and auto-correction switches are present and persist after leaving and reopening the page.
 4. Enter a custom rule such as `测试=>测试通过`, leave the page, and confirm the rule remains after reopening.
@@ -73,7 +73,7 @@ Do not continue to microphone or ASR implementation if this integration check fa
 2. Tap **Download and install** on a large model (FunASR Nano) and confirm the confirmation dialog uses the same rounded Material 3 style as the rest of the app.
 3. While downloading, tap **Cancel** once. Confirm the card returns to **Download and install** within one second, the partial `.part` file keeps its size, and the ongoing "Downloading model" notification disappears.
 4. Tap **Download and install** again. Confirm the progress continues from the previous percentage (not from 0) and files that already finished are not downloaded again.
-5. Start the download, turn the screen off, and leave the device untouched for at least 8 minutes (on MIUI/HyperOS, also test with the app's battery saver policy left at the default). Wake the device and confirm the model finished installing while the screen was off and no "Unable to resolve host" error is shown. Evidence to collect: `adb shell dumpsys activity services org.fcitx.fcitx5.android.voice` (service `isForeground=true` during the transfer) and `adb logcat -s FCITX5-SENSEVOICE` (no `MODEL_DOWNLOAD_FAILED`).
+5. Start the download, turn the screen off, and leave the device untouched for at least 8 minutes (on MIUI/HyperOS, also test with the app's battery saver policy left at the default). Wake the device and confirm the model finished installing while the screen was off and no "Unable to resolve host" error is shown. Evidence to collect: `adb shell dumpsys activity services io.github.sterramind.voxstroke` (service `isForeground=true` during the transfer) and `adb logcat -s Voxstroke` (no `MODEL_DOWNLOAD_FAILED`).
 6. Turn airplane mode on, tap **Download and install**, and confirm the card shows a download failure once (after automatic retries) and the installed models remain usable; turn airplane mode off and tap retry to resume.
 7. Fill the storage below the model size (debug environment) and confirm the download is refused with the required and free space shown, and no network request starts.
 
@@ -86,7 +86,7 @@ Do not continue to microphone or ASR implementation if this integration check fa
 
 ## Voice UI and recognition
 
-1. Switch from Fcitx5 to Fcitx5 Voice using the Fcitx5 voice button.
+1. Switch from Fcitx5 to Voxstroke using the Fcitx5 voice button.
 2. Confirm the Voice IME window has the same visible height as Fcitx5 and has balanced top/bottom spacing.
 3. Tap the center microphone, speak one Chinese phrase, pause for about one second, then speak another phrase. Confirm the first phrase is inserted during the pause, recording remains active, and the second phrase is inserted after the next pause.
     While speaking, confirm the three mirrored waveform bars follow the live microphone level: louder speech produces taller peaks, silence falls back toward the minimum, and stopping recording resets the waveform.
@@ -112,7 +112,7 @@ This is a manual acceptance step because wireless ADB depends on Wi-Fi:
 1. Enable airplane mode.
 2. Disable Wi-Fi and mobile data.
 3. Open a local text field.
-4. Use Fcitx5 to open Fcitx5 Voice.
+4. Use Fcitx5 to open Voxstroke.
 5. Record a Chinese phrase and confirm it is committed.
 
 The APK declares `INTERNET` only for downloading models from the Model Market; offline recognition with an already-installed model must work in airplane mode. Verify declared permissions:

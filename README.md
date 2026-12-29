@@ -1,10 +1,10 @@
-# Fcitx5 Voice
+# Voxstroke
 
 [English](README.md) | [简体中文](README.zh-CN.md)
 
-Android offline voice input method (IME) forked from [Fcitx5 SenseVoice](https://github.com/stormrise/fcitx5-sensevoice), maintained at **[sterraMind/fcitx5-voice](https://github.com/sterraMind/fcitx5-voice)**.
+Android offline voice input method (IME) forked from [Fcitx5 SenseVoice](https://github.com/stormrise/fcitx5-sensevoice), maintained at **[sterraMind/voxstroke](https://github.com/sterraMind/voxstroke)**. The project was formerly called Fcitx5 Voice and was renamed to Voxstroke on 2026-12-29.
 
-Current release: **0.4.1** (versionCode 12). Download the signed standalone APK from [GitHub Releases](https://github.com/sterraMind/fcitx5-voice/releases/latest). The APK bundles the ASR and punctuation models, so no first-launch download is needed. Only `arm64-v8a` devices on Android 9 (API 28) or newer are supported.
+Current release: **0.4.1** (versionCode 12). Download the signed standalone APK from [GitHub Releases](https://github.com/sterraMind/voxstroke/releases/latest). The APK bundles the ASR and punctuation models, so no first-launch download is needed. Only `arm64-v8a` devices on Android 9 (API 28) or newer are supported.
 
 > [!IMPORTANT]
 > This is an unofficial project and is not affiliated with Fcitx, SenseVoice, FunASR, Google, or Android. Original source code is Apache-2.0; bundled and downloadable models and native runtimes keep their own licenses. See [License and upstream attribution](#license-and-upstream-attribution).
@@ -110,9 +110,9 @@ Pinned local model hashes (verified by `scripts/prepare-local-asr.sh`):
 ## Install and enable
 
 ```bash
-adb install -r Fcitx5-Voice-0.4.1-arm64-v8a.apk
-adb shell ime enable org.fcitx.fcitx5.android.voice/.VoiceInputMethodService
-adb shell ime set org.fcitx.fcitx5.android.voice/.VoiceInputMethodService
+adb install -r Voxstroke-0.4.1-arm64-v8a.apk
+adb shell ime enable io.github.sterramind.voxstroke/.VoiceInputMethodService
+adb shell ime set io.github.sterramind.voxstroke/.VoiceInputMethodService
 ```
 
 Grant microphone permission, then enable the IME in Android keyboard settings if required. To use the voice button inside Fcitx5: open Fcitx5 Android settings, enable **Show voice input button**, and open a non-password text field.
@@ -121,7 +121,7 @@ The voice panel supports tap-to-start/tap-to-stop or hold-to-talk. The top-left 
 
 ## Settings
 
-Open **Fcitx5 Voice** from the launcher. The settings page provides:
+Open **Voxstroke** from the launcher. The settings page provides:
 
 - model selection, model import (ZIP), model install/uninstall, and the **Model Market** entry;
 - punctuation mode (`smart`, `auto`, `off`), automatic punctuation, and ITN;
@@ -159,7 +159,7 @@ Pushing a tag matching `v*` (or manually running the `Release` workflow) runs te
 
 ## License and upstream attribution
 
-Fcitx5 Voice is a fork and derivative work of [**Fcitx5 SenseVoice**](https://github.com/stormrise/fcitx5-sensevoice) (Copyright 2026 stormrise, licensed under Apache-2.0). It adds model market downloads, model import, punctuation restoration, post-processing modes, debug recording, and renames the application package to `org.fcitx.fcitx5.android.voice`.
+Voxstroke is a fork and derivative work of [**Fcitx5 SenseVoice**](https://github.com/stormrise/fcitx5-sensevoice) (Copyright 2026 stormrise, licensed under Apache-2.0). It adds model market downloads, model import, punctuation restoration, post-processing modes, debug recording, and renames the application package to `io.github.sterramind.voxstroke`.
 
 Original source and documentation are licensed under the [Apache License 2.0](LICENSE), copyright 2026 stormrise. All original copyright notices, [NOTICE](NOTICE), and third-party attributions for `sherpa-onnx`, ONNX Runtime, Silero VAD, and bundled speech models are preserved in full. Third-party runtimes and models are not relicensed; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 

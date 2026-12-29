@@ -36,7 +36,7 @@
 
 ### 决策 1：独立新仓库，保留上游历史与远程
 
-新项目使用独立仓库，不以 GitHub Fork 形式开发。新仓库以上游提交 `6119808` 为起点保留提交历史，设置 `upstream` 远程用于同步，保留 `LICENSE`、`NOTICE`、`THIRD_PARTY_NOTICES.md`，替换应用名称与包名，并在发布检查表中记录上游归属。应用标识已经确定：`applicationId` 与代码命名空间使用 `org.fcitx.fcitx5.android.voice`，沿用 Fcitx5 for Android 官方包名 `org.fcitx.fcitx5.android` 并追加 `.voice`；工作显示名称暂定 `Fcitx5 Voice`。
+新项目使用独立仓库，不以 GitHub Fork 形式开发。新仓库以上游提交 `6119808` 为起点保留提交历史，设置 `upstream` 远程用于同步，保留 `LICENSE`、`NOTICE`、`THIRD_PARTY_NOTICES.md`，替换应用名称与包名，并在发布检查表中记录上游归属。应用标识已经确定：`applicationId` 与代码命名空间使用 `io.github.sterramind.voxstroke`，沿用 Fcitx5 for Android 官方包名 `org.fcitx.fcitx5.android` 并追加 `.voice`；工作显示名称暂定 `Fcitx5 Voice`。
 
 备选方案是直接 Fork 上游仓库。Fork 会保留上游网络关系与公开可见性，应用标识仍与上游绑定，且网络环境对 Fork 的可见性有限制，因此不采用。
 
@@ -129,7 +129,7 @@ Kotlin 在开始录音时生成会话标识与录音代次，并在 `InputConnec
 
 ## Open Questions
 
-- 应用名称、包名与代码许可证：包名已确定为 `org.fcitx.fcitx5.android.voice`，应用显示名称暂定 `Fcitx5 Voice`，代码许可证按 Apache-2.0 继续；实施时不得继续使用 `com.fcitx5sensevoice`。
+- 应用名称、包名与代码许可证：包名已确定为 `io.github.sterramind.voxstroke`，应用显示名称暂定 `Fcitx5 Voice`，代码许可证按 Apache-2.0 继续；实施时不得继续使用 `com.fcitx5sensevoice`。
 - 测试机 B 的无线调试配对信息需要用户提供或由用户在设备上确认，之后才能执行真机初始测量；同时用 `adb shell getprop` 与 `/vendor/lib64/` 检查 QNN 运行库是否可用于第三方 APK。
 - sherpa-onnx 本体许可证、官方 Rust crate 版本与当前 Android 依赖 v1.13.8 的兼容性、sherpa-onnx 预置标点模型许可证需要在实施前核实。
 - 模型目录首版的托管位置尚未确定；在确定前使用仓库内只读清单与本地导入，不依赖自建服务器。

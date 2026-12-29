@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Fcitx5 Voice</string>
+    <string name="app_name">Voxstroke</string>
     <string name="voice_input">音声入力</string>
     <string name="settings_title">音声入力の設定</string>
     <string name="settings_description">変更は自動保存され、次に音声パネルを開いたときに反映されます。</string>
@@ -9,7 +9,7 @@
     <string name="ui_theme">外观 / Appearance</string>
     <string name="ui_theme_description">システムのテーマに従うか、ライト・ダークを固定します</string>
     <string name="ime_section">入力方法</string>
-    <string name="ime_enabled">Fcitx5 Voice はシステムのキーボード設定で有効です。</string>
+    <string name="ime_enabled">Voxstroke はシステムのキーボード設定で有効です。</string>
     <string name="ime_disabled">まだ有効になっていません。システムのキーボード設定でオンにしてください。</string>
     <string name="open_ime_settings">入力方法の設定を開く</string>
     <string name="model_section">認識モデル</string>
@@ -62,7 +62,7 @@
     <string name="permission_section">マイク</string>
     <string name="permission_granted">マイクへのアクセスが許可されています。録音はこの端末内でのみ処理されます。</string>
     <string name="reset_defaults">デフォルトに戻す</string>
-    <string name="permission_explanation">Fcitx5 Voice は端末上で音声を取得するため、マイク権限が必要です。録音はアップロードされません。</string>
+    <string name="permission_explanation">Voxstroke は端末上で音声を取得するため、マイク権限が必要です。録音はアップロードされません。</string>
     <string name="grant_permission">マイクへのアクセスを許可</string>
     <string name="permission_denied">マイク権限がありません。入力方法に戻って再試行してください。</string>
     <string name="navigate_back">戻る</string>

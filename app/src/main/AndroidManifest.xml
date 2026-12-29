@@ -20,7 +20,7 @@
         <activity
             android:name=".SettingsActivity"
             android:exported="true"
-            android:theme="@style/Theme.Fcitx5SenseVoice.Settings">
+            android:theme="@style/Theme.Voxstroke.Settings">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
 
@@ -32,17 +32,17 @@
             android:name=".LegalDocumentActivity"
             android:exported="false"
             android:label="@string/legal_section"
-            android:theme="@style/Theme.Fcitx5SenseVoice.Settings" />
+            android:theme="@style/Theme.Voxstroke.Settings" />
 
         <activity
             android:name=".ModelMarketActivity"
             android:exported="false"
-            android:theme="@style/Theme.Fcitx5SenseVoice.Settings" />
+            android:theme="@style/Theme.Voxstroke.Settings" />
 
         <activity
             android:name=".DebugSessionsActivity"
             android:exported="false"
-            android:theme="@style/Theme.Fcitx5SenseVoice.Settings" />
+            android:theme="@style/Theme.Voxstroke.Settings" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

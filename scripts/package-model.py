@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a ZIP package that Fcitx5 Voice can import from its model settings."""
+"""Build a ZIP package that Voxstroke can import from its model settings."""
 
 from __future__ import annotations
 

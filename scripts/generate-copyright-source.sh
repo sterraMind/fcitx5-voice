@@ -3,9 +3,9 @@ set -eu
 
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 out="$root/docs/copyright/源程序鉴别材料.txt"
-src_dir="$root/app/src/main/java/org/fcitx/fcitx5/android/voice"
+src_dir="$root/app/src/main/java/io/github/sterramind/voxstroke"
 lines_per_page=50
-software_name="Fcitx5 Voice安卓离线语音输入法软件 V1.0"
+software_name="Voxstroke安卓离线语音输入法软件 V1.0"
 
 mkdir -p "$(dirname "$out")"
 : >"$out.tmp"

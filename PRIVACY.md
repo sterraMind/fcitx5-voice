@@ -1,6 +1,6 @@
 # Privacy
 
-Fcitx5 Voice performs speech recognition locally on the Android device.
+Voxstroke performs speech recognition locally on the Android device.
 
 ## Data handled by the app
 
@@ -14,11 +14,11 @@ Fcitx5 Voice performs speech recognition locally on the Android device.
 
 The app contains no analytics, advertising, telemetry, account system, cloud ASR, or runtime model downloader. It does not request Android's `INTERNET` permission. The project operator therefore does not collect or share personal data through the app.
 
-The destination app, Android system services, keyboard framework, and device vendor operate under their own privacy terms. This document describes only Fcitx5 Voice itself.
+The destination app, Android system services, keyboard framework, and device vendor operate under their own privacy terms. This document describes only Voxstroke itself.
 
 Changes that add networking, persistent audio/transcript storage, telemetry, or new sensitive permissions require this document and the implementation to be reviewed before release.
 
 ## Contact
 
-- Project home: https://github.com/sterraMind/fcitx5-voice
-- Security issues: https://github.com/sterraMind/fcitx5-voice/security/advisories/new
+- Project home: https://github.com/sterraMind/voxstroke
+- Security issues: https://github.com/sterraMind/voxstroke/security/advisories/new

@@ -15,6 +15,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "fcitx5-sensevoice"
+rootProject.name = "voxstroke"
 include(":app")
 include(":sensevoice_models")

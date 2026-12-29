@@ -7,17 +7,17 @@ Use this document when filling in Google Play Console. Assets are generated unde
 1. Join the tester Google Group: **stormrisebeta@googlegroups.com**
 2. Open the Closed testing link and install from Google Play
 
-[![Get it on Google Play](play-store/google-play-badge-en.png)](https://play.google.com/apps/testing/org.fcitx.fcitx5.android.voice)
+[![Get it on Google Play](play-store/google-play-badge-en.png)](https://play.google.com/apps/testing/io.github.sterramind.voxstroke)
 
-中文版徽章：[![在 Google Play 上加入测试](play-store/google-play-badge-zh-cn.png)](https://play.google.com/apps/testing/org.fcitx.fcitx5.android.voice)
+中文版徽章：[![在 Google Play 上加入测试](play-store/google-play-badge-zh-cn.png)](https://play.google.com/apps/testing/io.github.sterramind.voxstroke)
 
 | Field | Value |
 |---|---|
 | Track | Closed testing → Alpha |
 | Version | `0.2.0` (version code `9`) |
 | Tester Google Group | stormrisebeta@googlegroups.com |
-| Join on the web | https://play.google.com/apps/testing/org.fcitx.fcitx5.android.voice |
-| Join on Android | https://play.google.com/store/apps/details?id=org.fcitx.fcitx5.android.voice |
+| Join on the web | https://play.google.com/apps/testing/io.github.sterramind.voxstroke |
+| Join on Android | https://play.google.com/store/apps/details?id=io.github.sterramind.voxstroke |
 
 Testers must join the Google Group before the Play links work on device.
 
@@ -25,14 +25,14 @@ Testers must join the Google Group before the Play links work on device.
 
 | Field | Value |
 |---|---|
-| Package name | `org.fcitx.fcitx5.android.voice` |
+| Package name | `io.github.sterramind.voxstroke` |
 | Version name | `0.2.0` |
 | Version code | `9` |
 | Default language | Chinese (Simplified) |
 | Category | Tools or Productivity |
 | Contact | Configure in Play Console (not stored in this repository) |
-| Website | https://github.com/sterraMind/fcitx5-voice |
-| Privacy policy URL | https://github.com/sterraMind/fcitx5-voice/blob/main/PRIVACY.md |
+| Website | https://github.com/sterraMind/voxstroke |
+| Privacy policy URL | https://github.com/sterraMind/voxstroke/blob/main/PRIVACY.md |
 
 ## Short description (80 chars)
 
@@ -43,7 +43,7 @@ Testers must join the Google Group before the Play links work on device.
 ## Full description
 
 ```text
-Fcitx5 Voice 是一款纯离线的 Android 语音输入法。
+Voxstroke 是一款纯离线的 Android 语音输入法。
 
 通过 sherpa-onnx、Silero VAD 和本地 ASR 模型，在设备本地完成语音识别，无需网络连接，不上传录音，不包含广告或遥测。
 

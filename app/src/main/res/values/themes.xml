@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- DayNight picks the light or dark variant automatically; night colours come from values-night/colors.xml. -->
-    <style name="Theme.Fcitx5SenseVoice.Settings" parent="Theme.Material3.DayNight.NoActionBar">
+    <style name="Theme.Voxstroke.Settings" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="android:fontFamily">sans</item>
         <item name="colorPrimary">@color/voice_mic_idle</item>
         <item name="colorOnPrimary">@color/voice_on_accent</item>

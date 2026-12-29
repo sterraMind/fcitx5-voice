@@ -1,10 +1,10 @@
-# Fcitx5 Voice
+# Voxstroke
 
 [English](README.md) | [简体中文](README.zh-CN.md)
 
-基于 [Fcitx5 SenseVoice](https://github.com/stormrise/fcitx5-sensevoice) 派生的 Android 纯离线语音输入法，本仓库地址：**[sterraMind/fcitx5-voice](https://github.com/sterraMind/fcitx5-voice)**。
+基于 [Fcitx5 SenseVoice](https://github.com/stormrise/fcitx5-sensevoice) 派生的 Android 纯离线语音输入法，本仓库地址：**[sterraMind/voxstroke](https://github.com/sterraMind/voxstroke)**。项目原名 Fcitx5 Voice，2026-12-29 更名为 Voxstroke。
 
-当前版本：**0.4.1**（versionCode 12）。请从 [GitHub Releases](https://github.com/sterraMind/fcitx5-voice/releases/latest) 下载已签名的独立 APK；安装包已内置 ASR 与标点模型，首次启动无需联网下载。仅支持 Android 9（API 28）及以上的 `arm64-v8a` 设备。
+当前版本：**0.4.1**（versionCode 12）。请从 [GitHub Releases](https://github.com/sterraMind/voxstroke/releases/latest) 下载已签名的独立 APK；安装包已内置 ASR 与标点模型，首次启动无需联网下载。仅支持 Android 9（API 28）及以上的 `arm64-v8a` 设备。
 
 > [!IMPORTANT]
 > 本项目是非官方项目，与 Fcitx、SenseVoice、FunASR、Google、Android 及其所有者无隶属或关联关系。仓库原创源码使用 Apache-2.0 许可证；内置或下载的模型权重与原生运行时仍受各自条款约束，详见文末「许可证与上游归属」。
@@ -110,9 +110,9 @@ Debug APK 位于 `app/build/outputs/apk/debug/app-debug.apk`。
 ## 安装与启用
 
 ```bash
-adb install -r Fcitx5-Voice-0.4.1-arm64-v8a.apk
-adb shell ime enable org.fcitx.fcitx5.android.voice/.VoiceInputMethodService
-adb shell ime set org.fcitx.fcitx5.android.voice/.VoiceInputMethodService
+adb install -r Voxstroke-0.4.1-arm64-v8a.apk
+adb shell ime enable io.github.sterramind.voxstroke/.VoiceInputMethodService
+adb shell ime set io.github.sterramind.voxstroke/.VoiceInputMethodService
 ```
 
 授予麦克风权限；如系统要求，再到 Android 键盘设置中启用本输入法。要在 Fcitx5 中使用语音按钮：打开 Fcitx5 Android 设置，开启**显示语音输入按钮**，然后打开非密码输入框。
@@ -121,7 +121,7 @@ adb shell ime set org.fcitx.fcitx5.android.voice/.VoiceInputMethodService
 
 ## 设置
 
-从启动器打开 **Fcitx5 Voice**，可以调整：
+从启动器打开 **Voxstroke**，可以调整：
 
 - 识别模型：切换、导入（ZIP）、卸载，以及进入**模型市场**；
 - 标点模式（`smart`、`auto`、`off`）、自动标点开关与智能格式化（ITN）；
@@ -159,7 +159,7 @@ adb shell ime set org.fcitx.fcitx5.android.voice/.VoiceInputMethodService
 
 ## 许可证与上游归属
 
-Fcitx5 Voice 是 [**Fcitx5 SenseVoice**](https://github.com/stormrise/fcitx5-sensevoice)（Copyright 2026 stormrise，Apache-2.0 许可）的派生分支，新增了模型市场下载、模型导入、标点恢复、后处理模式、调试记录，并将应用包名改为 `org.fcitx.fcitx5.android.voice`。
+Voxstroke 是 [**Fcitx5 SenseVoice**](https://github.com/stormrise/fcitx5-sensevoice)（Copyright 2026 stormrise，Apache-2.0 许可）的派生分支，新增了模型市场下载、模型导入、标点恢复、后处理模式、调试记录，并将应用包名改为 `io.github.sterramind.voxstroke`。
 
 原创源码和文档使用 [Apache License 2.0](LICENSE)，Copyright 2026 stormrise。原有的版权声明、[NOTICE](NOTICE) 以及 `sherpa-onnx`、ONNX Runtime、Silero VAD 和内置语音模型的第三方归属声明全部保留。第三方运行时和模型不会被重新许可，详见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 

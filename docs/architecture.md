@@ -2,15 +2,15 @@
 
 ## Boundary
 
-`fcitx5-sensevoice` is an independent Android Voice IME. Its only integration contract with Fcitx5 is the standard Android input-method registration and a subtype whose mode is `voice`.
+`voxstroke` is an independent Android Voice IME. Its only integration contract with Fcitx5 is the standard Android input-method registration and a subtype whose mode is `voice`.
 
 ## Threads
 
 | Thread | Responsibilities |
 |---|---|
 | Android main | IME lifecycle, touch handling, status rendering, permission launch, `InputConnection` access |
-| `fcitx5-sensevoice-audio` | `AudioRecord` creation, blocking reads, stop, release |
-| `fcitx5-sensevoice-asr` | model install/verification, Silero VAD JNI, synchronous SenseVoice decode, native resource release |
+| `voxstroke-audio` | `AudioRecord` creation, blocking reads, stop, release |
+| `voxstroke-asr` | model install/verification, Silero VAD JNI, synchronous SenseVoice decode, native resource release |
 
 The main thread never reads microphone PCM or calls sherpa-onnx decode.
 
@@ -33,7 +33,7 @@ tap/hold microphone
 
 Silero probability inference is streaming, but SenseVoice is not. The local state machine requires about 256 ms of speech probability, preserves about 224 ms of pre-roll, and closes a segment after the configured silence duration (about 704 ms by default) below the negative threshold. No transcript is emitted until a segment completes; this is pause-delimited incremental recognition rather than word-by-word partial recognition. Each completed segment owns one sherpa offline stream, released in `finally`. If VAD produces no segment, explicit stop falls back to decoding the bounded full recording once. VAD and recognizer live for the IME service lifetime and are explicitly released during destruction.
 
-The audio thread only reads PCM and enqueues work. Every VAD and recognizer JNI call is serialized on `fcitx5-sensevoice-asr`. On explicit stop, `finish()` is queued after all PCM tasks and flushes an in-progress VAD segment. Cancel and focus loss instead queue a reset and invalidate the recording generation, so already-decoded background results cannot reach a new input target.
+The audio thread only reads PCM and enqueues work. Every VAD and recognizer JNI call is serialized on `voxstroke-asr`. On explicit stop, `finish()` is queued after all PCM tasks and flushes an in-progress VAD segment. Cancel and focus loss instead queue a reset and invalidate the recording generation, so already-decoded background results cannot reach a new input target.
 
 ## Input-session safety
 

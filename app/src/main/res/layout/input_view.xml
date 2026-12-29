@@ -11,7 +11,7 @@
     Colours all come from values/colors.xml and values-night/colors.xml, so the panel
     follows the light and dark theme of the system.
 -->
-<org.fcitx.fcitx5.android.voice.FixedHeightFrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<io.github.sterramind.voxstroke.FixedHeightFrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="@dimen/voice_panel_height"
     android:background="@color/voice_surface">
@@ -117,7 +117,7 @@
         android:layout_height="@dimen/voice_wave_frame_height"
         android:layout_gravity="center">
 
-        <org.fcitx.fcitx5.android.voice.VoiceWaveView
+        <io.github.sterramind.voxstroke.VoiceWaveView
             android:id="@+id/voice_wave"
             android:layout_width="@dimen/voice_wave_frame_width"
             android:layout_height="@dimen/voice_wave_height"
@@ -190,4 +190,4 @@
             android:tint="@color/voice_icon_muted"
             android:tooltipText="@string/send_or_enter" />
     </LinearLayout>
-</org.fcitx.fcitx5.android.voice.FixedHeightFrameLayout>
+</io.github.sterramind.voxstroke.FixedHeightFrameLayout>

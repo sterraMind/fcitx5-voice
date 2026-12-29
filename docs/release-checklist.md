@@ -29,7 +29,7 @@ Do not publish an APK or AAB until every item below is complete:
 - [x] Upload version code `1` to Google Play Internal testing.
 - [ ] Upload version code `9` (`0.2.0`) to Google Play Closed testing (Alpha).
 - [x] Record Alpha tester links:
-  - Web: https://play.google.com/apps/testing/org.fcitx.fcitx5.android.voice
-  - Android: https://play.google.com/store/apps/details?id=org.fcitx.fcitx5.android.voice
+  - Web: https://play.google.com/apps/testing/io.github.sterramind.voxstroke
+  - Android: https://play.google.com/store/apps/details?id=io.github.sterramind.voxstroke
 
 The repository can be made public before the APK gate is complete because ignored third-party binaries are not part of the source distribution.

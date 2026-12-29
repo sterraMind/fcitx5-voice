@@ -23,7 +23,7 @@ if (keystorePropertiesFile.exists()) {
 }
 
 android {
-    namespace = "org.fcitx.fcitx5.android.voice"
+    namespace = "io.github.sterramind.voxstroke"
     compileSdk = 36
 
     buildFeatures {
@@ -31,7 +31,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "org.fcitx.fcitx5.android.voice"
+        applicationId = "io.github.sterramind.voxstroke"
         minSdk = 28
         targetSdk = 36
         versionCode = 12

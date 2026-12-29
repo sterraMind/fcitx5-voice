@@ -21,12 +21,12 @@
 
 - Affected specs: `asset-direct-model-loading`（新增能力）
 - Affected code:
-  - `app/src/main/java/org/fcitx/fcitx5/android/voice/ModelManager.kt`
-  - `app/src/main/java/org/fcitx/fcitx5/android/voice/SherpaAsrEngine.kt`
-  - `app/src/main/java/org/fcitx/fcitx5/android/voice/PunctuationProcessor.kt`
-  - `app/src/main/java/org/fcitx/fcitx5/android/voice/VoiceInputMethodService.kt`
-  - `app/src/debug/java/org/fcitx/fcitx5/android/voice/ModelSelfTestActivity.kt`（调试自检入口同步传参）
-  - 新增纯 JVM 单元测试 `app/src/test/java/org/fcitx/fcitx5/android/voice/ModelAssetResolutionTest.kt`
+  - `app/src/main/java/io/github/sterramind/voxstroke/ModelManager.kt`
+  - `app/src/main/java/io/github/sterramind/voxstroke/SherpaAsrEngine.kt`
+  - `app/src/main/java/io/github/sterramind/voxstroke/PunctuationProcessor.kt`
+  - `app/src/main/java/io/github/sterramind/voxstroke/VoiceInputMethodService.kt`
+  - `app/src/debug/java/io/github/sterramind/voxstroke/ModelSelfTestActivity.kt`（调试自检入口同步传参）
+  - 新增纯 JVM 单元测试 `app/src/test/java/io/github/sterramind/voxstroke/ModelAssetResolutionTest.kt`
 - 风险与缓解：
   - 应用升级后首次初始化需完整读取一次内置模型资产做校验（约 313 MB，后台线程执行）；校验结果按版本缓存，后续初始化不再重读。
   - 旧版本复制到 `filesDir/models/<id>` 的内置模型副本成为孤儿文件，本变更不做自动清理（非目标）；不影响功能正确性。

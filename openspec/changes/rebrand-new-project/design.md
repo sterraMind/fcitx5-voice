@@ -2,16 +2,13 @@
 
 ## 命名与品牌
 
-- 已定（2026-12-29 用户确认）：「声迹」，拼音 shengji，英文展示名 VoiceTrace；出自内部规划记录（不入库）§6 调研推荐。仓库名 `shengji-voice`。
-- 包名与 applicationId 待定，建议 `im.shengji.voice` 或 `io.github.sterraMind.shengji` 形式；避免 Fcitx5 / SenseVoice 等商标词进入产品名与包名。
-- Logo 三候选（512×512 圆角底、扁平几何、单色可反白，存于内部设计稿不入库），待用户选定：
-  1. `wave-bubble.svg`：对话气泡内三条声波柱，末笔化作一个点（「声音留下痕迹」）。
-  2. `mic-lines.svg`：麦克风轮廓，下方声波渐变为三行文字线（声音变文字）。
-  3. `wave-to-text.svg`：左侧声波、中间变换箭头、右侧三行文字（最直白）。
+- 已定（2026-12-29 用户确认，第二轮）：**Voxstroke**，应用显示名、仓库名、包名统一用这个词。第一轮中文名「声迹」经核查放弃：App Store 中国区 5 个精确同名应用，GitHub 同领域项目 `maddylaneeee/ShengJi`（macOS 本地语音转写）。40 多个英文候选里，Voxtype、Saytype、Voxkey、Voxscribe、Echotype、Voxtap、Uttertype、Talkwrite、Spokewrite、InkVox、Voxpen、VoxFlow、SayKey、TalkKey、VoxPress 均已有同名应用或同领域仓库；Voxstroke 在 App Store 美区/中国区与 GitHub 零同名。核查明细见内部文档 `docs/internal/research/product-naming-2026-12-29.md`（不入库）。
+- 包名与 applicationId 已定：`io.github.sterramind.voxstroke`，写法来自 GitHub 页面域名 `sterramind.github.io` 倒写，归 sterraMind 账号所有；按 Android 官方建议 applicationId 与 namespace 保持一致。未采用 `app.`、`im.`、`com.` 前缀，因为这些是真实域名后缀，需要先拥有对应域名。Fcitx5 / SenseVoice 等商标词不进入产品名与包名。
+- Logo 已选定：`mic-lines.svg`（麦克风轮廓，下方声波渐变为三行文字线，512×512 圆角底、扁平几何、单色可反白，存于内部设计稿不入库）。未选的两个候选：`wave-bubble.svg`（对话气泡内三条声波柱）、`wave-to-text.svg`（声波、箭头、三行文字）。
 
 ## 仓库与迁移
 
-- 新仓库 `sterraMind/shengji-voice`（public）已建，2026-12-29 全量推送旧仓库所有分支与标签；main 与 `fix/model-download-reliability` 同指 a1998d4。
+- 新仓库（public）已建，2026-12-29 全量推送旧仓库所有分支与标签；创建时名为 `sterraMind/shengji-voice`，定名 Voxstroke 后重命名为 `sterraMind/voxstroke`，GitHub 保留旧地址跳转。main 与 `fix/model-download-reliability` 同指 a1998d4（随后 docs 提交 58db941）。
 - 旧仓库 `sterraMind/fcitx5-voice` 并行保留：继续接 bug 修复与稳定需求，新功能进新仓库；不 fork、不归档。
 - 迁移方式：代码整体随历史迁移（版权分层见下），不做推倒重写；模块边界在新仓库内逐步重构。
 

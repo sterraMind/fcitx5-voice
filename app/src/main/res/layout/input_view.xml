@@ -12,6 +12,7 @@
     follows the light and dark theme of the system.
 -->
 <io.github.sterramind.voxstroke.FixedHeightFrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="@dimen/voice_panel_height"
     android:background="@color/voice_surface">
@@ -41,6 +42,7 @@
                 android:padding="@dimen/voice_icon_button_inset"
                 android:src="@drawable/ic_keyboard"
                 android:tint="@color/voice_icon_muted"
+                tools:ignore="UseAppTint"
                 android:tooltipText="@string/return_to_previous_input_method" />
 
             <!-- The one and only line of text. -->
@@ -67,6 +69,7 @@
                 android:padding="@dimen/voice_icon_button_inset"
                 android:src="@drawable/ic_backspace"
                 android:tint="@color/voice_icon_muted"
+                tools:ignore="UseAppTint"
                 android:tooltipText="@string/delete_previous_character" />
         </LinearLayout>
 
@@ -156,6 +159,7 @@
             android:padding="@dimen/voice_icon_button_inset"
             android:src="@drawable/ic_settings"
             android:tint="@color/voice_icon_muted"
+            tools:ignore="UseAppTint"
             android:tooltipText="@string/voice_settings" />
 
         <!-- Keeps the space key in the middle of the row, not in the middle of what is left. -->
@@ -188,6 +192,7 @@
             android:padding="@dimen/voice_icon_button_inset"
             android:src="@drawable/ic_enter"
             android:tint="@color/voice_icon_muted"
+            tools:ignore="UseAppTint"
             android:tooltipText="@string/send_or_enter" />
     </LinearLayout>
 </io.github.sterramind.voxstroke.FixedHeightFrameLayout>

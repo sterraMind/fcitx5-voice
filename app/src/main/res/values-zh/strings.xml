@@ -158,7 +158,7 @@
     <string name="sentence_end_period">完整句子加句号</string>
     <string name="sentence_end_period_description">仅在「智能标点」模式下生效；短语或没说完的话不会加句号。</string>
     <string name="debug_mode">调试记录</string>
-    <string name="debug_mode_description">在本机保存识别原始文本与最终文本，便于排查问题</string>
+    <string name="debug_mode_description">在本机保存识别原始文本与最终文本，便于排查问题。保存的内容保持离线、只留在本机，不会上传。</string>
     <string name="debug_save_audio">调试时同时保存录音</string>
     <string name="open_debug_logs">查看调试记录</string>
     <string name="debug_logs_title">调试记录</string>

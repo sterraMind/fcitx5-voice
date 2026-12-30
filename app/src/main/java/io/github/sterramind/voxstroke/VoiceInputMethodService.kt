@@ -73,6 +73,23 @@ class VoiceInputMethodService : InputMethodService() {
         onEvict = { it.release() },
     )
 
+    private lateinit var engineResidency: EngineResidency
+
+    private val residencyScheduler = object : ResidencyScheduler {
+        override fun postDelayed(delayMillis: Long, action: Runnable) {
+            mainHandler.postDelayed(action, delayMillis)
+        }
+
+        override fun removeCallbacks(action: Runnable) {
+            mainHandler.removeCallbacks(action)
+        }
+    }
+
+    private val residencyPrefsListener =
+        android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == AppSettings.KEY_MODEL_RESIDENCY) onResidencySettingChanged()
+        }
+
     private val longPressRunnable = Runnable {
         if (microphonePressed && recorder().state in setOf(AudioRecorderState.IDLE, AudioRecorderState.ERROR)) {
             if (beginRecording()) {
@@ -154,6 +171,17 @@ class VoiceInputMethodService : InputMethodService() {
         super.onCreate()
         androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(AppSettings(this).loadUiTheme().appCompatMode)
         window?.window?.configureDisplayCutout()
+        engineResidency = EngineResidency.shared {
+            EngineResidency(
+                scheduler = residencyScheduler,
+                loadResidency = { AppSettings(this).loadModelResidency() },
+                isBusy = ::isRecognitionBusy,
+                releaseEngines = ::releaseLoadedEngines,
+            )
+        }
+        applicationContext
+            .getSharedPreferences(AppSettings.PREFERENCES_NAME, Context.MODE_PRIVATE)
+            .registerOnSharedPreferenceChangeListener(residencyPrefsListener)
         Log.i(TAG, "IME_CREATED")
         initializeAsr()
     }
@@ -165,10 +193,26 @@ class VoiceInputMethodService : InputMethodService() {
         refreshInputViewIfUiChanged()
         inputSession++
         inputViewActive = true
+        engineResidency.acquire(OWNER_IME)
         reloadAsrIfSettingsChanged()
+        // 空闲到期释放过引擎后，面板重新打开时立即重新加载，而不是等到用户点麦克风。
+        if (asrEngine == null && !asrInitializing) {
+            initializeAsr()
+        }
         if (::statusView.isInitialized && recorder().state == AudioRecorderState.IDLE && !recordingSessionActive) {
             renderIdleState()
         }
+    }
+
+    override fun onWindowShown() {
+        super.onWindowShown()
+        // 面板可见即持有 owner，防御性覆盖：某些路径不经过 onStartInputView。
+        engineResidency.acquire(OWNER_IME)
+    }
+
+    override fun onWindowHidden() {
+        super.onWindowHidden()
+        engineResidency.release(OWNER_IME)
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -229,11 +273,39 @@ class VoiceInputMethodService : InputMethodService() {
         stopSheen()
         recorder().stop()
         resetAsr()
+        engineResidency.release(OWNER_IME)
         super.onFinishInputView(finishingInput)
+    }
+
+    private fun isRecognitionBusy(): Boolean {
+        val state = recorderInstance?.state ?: return recordingSessionActive
+        return state in setOf(
+            AudioRecorderState.STARTING,
+            AudioRecorderState.RECORDING,
+            AudioRecorderState.STOPPING,
+        ) || recordingSessionActive
+    }
+
+    private fun releaseLoadedEngines() {
+        executeAsr {
+            val released = engineCache.readyModelIds().size
+            engineCache.release()
+            asrEngine = null
+            Log.i(TAG, "RESIDENCY_RELEASE releasedEngines=$released")
+        }
+    }
+
+    private fun onResidencySettingChanged() {
+        // 档位变化：常驻档会取消排程，其余档位按新空闲时长重排（面板使用中则不排程）。
+        engineResidency.scheduleIdleRelease()
     }
 
     override fun onDestroy() {
         destroyed = true
+        applicationContext
+            .getSharedPreferences(AppSettings.PREFERENCES_NAME, Context.MODE_PRIVATE)
+            .unregisterOnSharedPreferenceChangeListener(residencyPrefsListener)
+        EngineResidency.reset()
         debugRecorder?.finish((System.currentTimeMillis() - recordingStartedAtMs).coerceAtLeast(0L))
         debugRecorder = null
         recorder().release()
@@ -381,6 +453,8 @@ class VoiceInputMethodService : InputMethodService() {
 
     private fun startRecording() {
         val engine = asrEngine ?: return
+        // 识别开始：取消空闲排程，防止识别过程中引擎被释放。
+        engineResidency.acquire(OWNER_IME)
         val recognitionInputSession = inputSession
         val generation = ++recordingGeneration
         asrExecutor.execute { engine.reset() }
@@ -818,5 +892,6 @@ class VoiceInputMethodService : InputMethodService() {
         const val SAMPLE_RATE = 16_000
         const val DELETE_REPEAT_INTERVAL_MS = 100L
         const val SHEEN_DURATION_MS = 1400L
+        const val OWNER_IME = "ime"
     }
 }

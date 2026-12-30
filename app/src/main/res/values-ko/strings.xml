@@ -186,4 +186,11 @@
     <string name="echo_cancellation">에코 제거 및 잡음 억제</string>
     <string name="echo_cancellation_description">선택한 소스와 기기가 지원할 때만 적용되며, 지원하지 않으면 무시됩니다.</string>
     <string name="model_uninstall_bundled_blocked">내장 모델은 삭제할 수 없습니다</string>
+    <string name="model_residency_section">모델 상주</string>
+    <string name="model_residency">상주 정책</string>
+    <string name="model_residency_description">상주 모드가 아닌 경우 음성 패널을 닫으면 로드된 모델이 메모리에서 해제됩니다. 해제 후 첫 인식에서는 모델을 다시 로드하므로 첫 글자까지의 지연이 길어집니다. 상주(기본)는 모델을 메모리에 유지합니다.</string>
+    <string name="model_residency_resident">상주(기본)</string>
+    <string name="model_residency_immediate">패널을 닫으면 즉시 해제</string>
+    <string name="model_residency_5m">5분 후 해제</string>
+    <string name="model_residency_30m">30분 후 해제</string>
 </resources>

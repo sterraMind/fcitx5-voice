@@ -52,6 +52,7 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var asrProviderSpinner: Spinner
     private lateinit var audioSourceSpinner: Spinner
     private lateinit var echoCancellationSwitch: MaterialSwitch
+    private lateinit var modelResidencySpinner: Spinner
     private lateinit var debugModeSwitch: MaterialSwitch
     private lateinit var debugSaveAudioSwitch: MaterialSwitch
     private lateinit var imeStatus: TextView
@@ -153,6 +154,8 @@ class SettingsActivity : AppCompatActivity() {
         findViewById<Button>(R.id.reset_defaults).setOnClickListener {
             showSettings(AsrSettings.DEFAULT)
             showLlmSettings(LlmSettings())
+            settingsStore.saveModelResidency(ModelResidency.RESIDENT)
+            modelResidencySpinner.setSelection(ModelResidency.RESIDENT.ordinal)
             applyUiPreferences(UiLanguage.SYSTEM, UiTheme.SYSTEM)
         }
         findViewById<Button>(R.id.export_settings).setOnClickListener {
@@ -215,6 +218,7 @@ class SettingsActivity : AppCompatActivity() {
         asrProviderSpinner = findViewById(R.id.asr_provider)
         audioSourceSpinner = findViewById(R.id.audio_source)
         echoCancellationSwitch = findViewById(R.id.echo_cancellation)
+        modelResidencySpinner = findViewById(R.id.model_residency)
         debugModeSwitch = findViewById(R.id.debug_mode)
         debugSaveAudioSwitch = findViewById(R.id.debug_save_audio)
         imeStatus = findViewById(R.id.ime_status)
@@ -268,6 +272,25 @@ class SettingsActivity : AppCompatActivity() {
                 getString(R.string.audio_source_voice_communication),
             )
         )
+        modelResidencySpinner.setLabels(
+            listOf(
+                getString(R.string.model_residency_resident),
+                getString(R.string.model_residency_immediate),
+                getString(R.string.model_residency_5m),
+                getString(R.string.model_residency_30m),
+            )
+        )
+        modelResidencySpinner.setSelection(ModelResidency.entries.indexOf(settingsStore.loadModelResidency()))
+        modelResidencySpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                // 驻留档位立即生效：写入偏好后由输入法服务的设置监听器感知并重排空闲排程。
+                settingsStore.saveModelResidency(
+                    ModelResidency.entries[position.coerceIn(ModelResidency.entries.indices)]
+                )
+            }
+
+            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+        }
         punctuationModeSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
                 lastPunctuationMode = PUNCTUATION_MODES.getOrElse(position) { PunctuationMode.KEEP }

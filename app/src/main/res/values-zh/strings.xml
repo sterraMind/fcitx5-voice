@@ -186,4 +186,11 @@
     <string name="echo_cancellation">回声消除与降噪</string>
     <string name="echo_cancellation_description">仅在所选音源和设备支持时生效，不支持时自动跳过。</string>
     <string name="model_uninstall_bundled_blocked">内置模型不可卸载</string>
+    <string name="model_residency_section">模型驻留</string>
+    <string name="model_residency">驻留策略</string>
+    <string name="model_residency_description">非常驻档位下，收起语音面板后会从内存释放已加载的模型；释放后的首次识别需要重新加载模型，首字延迟会变长。常驻（默认）将模型保持在内存中。</string>
+    <string name="model_residency_resident">常驻（默认）</string>
+    <string name="model_residency_immediate">收起面板后立即释放</string>
+    <string name="model_residency_5m">5 分钟后释放</string>
+    <string name="model_residency_30m">30 分钟后释放</string>
 </resources>

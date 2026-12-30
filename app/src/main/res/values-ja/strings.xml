@@ -186,4 +186,11 @@
     <string name="echo_cancellation">エコーキャンセルとノイズ抑制</string>
     <string name="echo_cancellation_description">選択したソースと端末が対応している場合のみ適用され、非対応なら無視されます。</string>
     <string name="model_uninstall_bundled_blocked">内蔵モデルはアンインストールできません</string>
+    <string name="model_residency_section">モデルの保持</string>
+    <string name="model_residency">保持ポリシー</string>
+    <string name="model_residency_description">非保持モードでは、音声パネルを閉じると読み込み済みのモデルをメモリから解放します。解放後の最初の認識ではモデルを再読み込みするため、最初の文字までの遅延が長くなります。保持（既定）ではモデルをメモリに保持します。</string>
+    <string name="model_residency_resident">保持（既定）</string>
+    <string name="model_residency_immediate">パネルを閉じたら即解放</string>
+    <string name="model_residency_5m">5分後に解放</string>
+    <string name="model_residency_30m">30分後に解放</string>
 </resources>

@@ -186,4 +186,11 @@
     <string name="echo_cancellation">Echo cancellation and noise suppression</string>
     <string name="echo_cancellation_description">Applied only when the selected source and the device support it; ignored otherwise.</string>
     <string name="model_uninstall_bundled_blocked">Built-in models cannot be uninstalled</string>
+    <string name="model_residency_section">Model residency</string>
+    <string name="model_residency">Residency policy</string>
+    <string name="model_residency_description">In non-resident modes the loaded model is released after the voice panel is hidden; the first recognition after a release reloads the model, so the first character takes longer. Resident (default) keeps the model in memory.</string>
+    <string name="model_residency_resident">Resident (default)</string>
+    <string name="model_residency_immediate">Release immediately when the panel is hidden</string>
+    <string name="model_residency_5m">Release after 5 minutes</string>
+    <string name="model_residency_30m">Release after 30 minutes</string>
 </resources>

@@ -126,6 +126,25 @@ internal enum class CapitalizationMode(val code: String) {
     }
 }
 
+/**
+ * 模型驻留策略（openspec model-residency-setting 决策 1）。
+ * 持久化值与 fork（kamjin3086/andriod-voice-ime）的 ModelResidency 对齐；
+ * resident 为默认档，不主动释放引擎。idleMillis 是面板空闲多久后允许释放引擎。
+ */
+internal enum class ModelResidency(val code: String, val idleMillis: Long?) {
+    RESIDENT("resident", null),
+    IMMEDIATE("immediate", 0L),
+    FIVE_MINUTES("5m", 300_000L),
+    THIRTY_MINUTES("30m", 1_800_000L);
+
+    companion object {
+        val DEFAULT = RESIDENT
+
+        fun fromCode(code: String?): ModelResidency =
+            entries.firstOrNull { it.code == code } ?: DEFAULT
+    }
+}
+
 internal data class LlmSettings(
     val enabled: Boolean = false,
     val baseUrl: String = "",
@@ -224,6 +243,13 @@ internal class AppSettings(context: Context) {
         preferences.edit().putString(KEY_UI_THEME, theme.code).commit()
     }
 
+    fun loadModelResidency(): ModelResidency =
+        ModelResidency.fromCode(preferences.getString(KEY_MODEL_RESIDENCY, ModelResidency.DEFAULT.code))
+
+    fun saveModelResidency(residency: ModelResidency) {
+        preferences.edit().putString(KEY_MODEL_RESIDENCY, residency.code).apply()
+    }
+
     fun load(): AsrSettings = AsrSettings.fromStoredValues(
         languageCode = preferences.getString(KEY_LANGUAGE, RecognitionLanguage.AUTO.code),
         useInverseTextNormalization = preferences.getBoolean(KEY_USE_ITN, true),
@@ -290,9 +316,10 @@ internal class AppSettings(context: Context) {
             .apply()
     }
 
-    private companion object {
+    companion object {
         const val PREFERENCES_NAME = "voice_settings"
         const val KEY_UI_THEME = "ui_theme"
+        const val KEY_MODEL_RESIDENCY = "model_residency"
         const val KEY_LANGUAGE = "recognition_language"
         const val KEY_USE_ITN = "use_inverse_text_normalization"
         const val KEY_VAD_THRESHOLD = "vad_threshold"

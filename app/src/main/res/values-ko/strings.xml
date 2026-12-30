@@ -156,7 +156,7 @@
     <string name="punctuation_mode_smart">스마트 문장부호(문장부호 모델 사용)</string>
     <string name="punctuation_mode_auto">모델 출력 그대로</string>
     <string name="sentence_end_period">완전한 문장에 마침표 추가</string>
-    <string name="sentence_end_period_description">스마트 구두점 모드에서 완전한 문장에만 문장 끝 마침표를 추가하며 짧은 구에는 추가하지 않습니다.</string>
+    <string name="sentence_end_period_description">스마트 문장부호 모드에서만 적용됩니다. 짧은 구에는 마침표를 추가하지 않습니다.</string>
     <string name="debug_mode">디버그 로그</string>
     <string name="debug_mode_description">문제 해결을 위해 원본 인식 텍스트와 최종 텍스트를 기기에 저장합니다</string>
     <string name="debug_save_audio">디버그 로그에 음성도 저장</string>

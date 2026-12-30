@@ -156,7 +156,7 @@
     <string name="punctuation_mode_smart">智能标点（调用标点模型）</string>
     <string name="punctuation_mode_auto">模型输出原样</string>
     <string name="sentence_end_period">完整句子加句号</string>
-    <string name="sentence_end_period_description">智能标点模式下，仅完整句子自动补句末句号；短语不会添加句号。</string>
+    <string name="sentence_end_period_description">仅在「智能标点」模式下生效；短语或没说完的话不会加句号。</string>
     <string name="debug_mode">调试记录</string>
     <string name="debug_mode_description">在本机保存识别原始文本与最终文本，便于排查问题</string>
     <string name="debug_save_audio">调试时同时保存录音</string>

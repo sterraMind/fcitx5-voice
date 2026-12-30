@@ -156,7 +156,7 @@
     <string name="punctuation_mode_smart">スマート句読点（句読点モデル使用）</string>
     <string name="punctuation_mode_auto">モデル出力そのまま</string>
     <string name="sentence_end_period">完全な文に句点を追加</string>
-    <string name="sentence_end_period_description">スマート句読点モードでは、完全な文のみ文末に句点を付けます。短いフレーズには付けません。</string>
+    <string name="sentence_end_period_description">「スマート句読点」モードでのみ有効です。短いフレーズには句点を付けません。</string>
     <string name="debug_mode">デバッグログ</string>
     <string name="debug_mode_description">トラブルシューティングのため、認識の生テキストと最終テキストを端末に保存します</string>
     <string name="debug_save_audio">デバッグログに音声も保存する</string>

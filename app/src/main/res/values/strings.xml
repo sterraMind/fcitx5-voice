@@ -156,7 +156,7 @@
     <string name="punctuation_mode_smart">Smart punctuation (uses punctuation model)</string>
     <string name="punctuation_mode_auto">Model output as-is</string>
     <string name="sentence_end_period">Add period to complete sentences</string>
-    <string name="sentence_end_period_description">In smart punctuation mode, add a sentence-ending period only to complete sentences; short phrases never get one.</string>
+    <string name="sentence_end_period_description">Only applies in Smart punctuation mode; short phrases never get a period.</string>
     <string name="debug_mode">Debug logging</string>
     <string name="debug_mode_description">Save raw and final recognition text on this device to help troubleshoot</string>
     <string name="debug_save_audio">Save audio with debug logs</string>

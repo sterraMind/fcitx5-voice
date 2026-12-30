@@ -69,3 +69,35 @@
 #### Scenario: 阅读隐私政策
 - **WHEN** 用户打开隐私政策
 - **THEN** 文档包含本地 ASR 服务的说明与默认关闭状态
+
+### Requirement: 流式转写通道（WebSocket）
+
+服务 SHALL 提供 `WS /v1/audio/stream` 端点，鉴权与 Bearer token 规则同 HTTP 接口。客户端 SHALL 以二进制帧发送 16 kHz 单声道 16-bit PCM 音频，并以文本帧 `{"type":"end"}` 结束；服务端 SHALL 以 JSON 文本帧推送 `{"type":"partial","text":...}`（每次语音段识别后的累计文本）与 `{"type":"final","text":...}`（结束时），随后正常关闭连接。同一时间只允许一个流式会话。
+
+#### Scenario: 流式上传并按段返回
+- **WHEN** 客户端携带正确 token 连接 `/v1/audio/stream`，发送包含两段语音的 PCM 音频并发送 `{"type":"end"}`
+- **THEN** 服务端先推送第一段语音对应的 `partial`，再推送包含全部两段的 `final`，随后正常关闭连接
+
+#### Scenario: 未授权握手
+- **WHEN** 客户端未携带 token 或 token 错误发起 WebSocket 升级
+- **THEN** 服务端拒绝升级并返回 401
+
+#### Scenario: 并发流式会话
+- **WHEN** 已有流式会话时第二个客户端发起流式连接
+- **THEN** 服务端发送 `{"type":"error","code":"busy"}` 并关闭第二个连接，第一个会话不受影响
+
+#### Scenario: 非 16 kHz 单声道 PCM
+- **WHEN** 客户端发送的二进制帧内容不是 16-bit PCM
+- **THEN** 服务端发送 `{"type":"error","code":"invalid_audio"}` 并关闭连接
+
+### Requirement: 服务端引擎遵循模型驻留档位
+
+本地 ASR 服务运行期间，服务端引擎 SHALL 遵循设置页「模型驻留」档位（见 `model-residency-setting`）：非「常驻」时在最后一次请求完成后按时限释放，下一次请求自动重载；「常驻」时在服务停止时释放。
+
+#### Scenario: 空闲释放后自动重载
+- **WHEN** 服务开启、档位为「5 分钟」，一个请求完成 5 分钟内没有新请求，之后再发起请求
+- **THEN** 空闲到期时引擎被释放；下一次请求自动重新加载引擎并返回识别结果
+
+#### Scenario: 服务停止释放
+- **WHEN** 用户停止服务或点击通知停止按钮
+- **THEN** 服务停止监听并释放引擎

@@ -73,11 +73,45 @@
                 android:tooltipText="@string/delete_previous_character" />
         </LinearLayout>
 
+    </LinearLayout>
+
+    <!-- Centre: the microphone sits in the middle of the wave, so the wave can grow
+         around it. The busy shimmer sits just below the mic, where it used to be. -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:gravity="center_horizontal"
+        android:orientation="vertical">
+
+        <FrameLayout
+            android:layout_width="@dimen/voice_wave_frame_width"
+            android:layout_height="@dimen/voice_wave_frame_height"
+            android:layout_gravity="center">
+
+            <io.github.sterramind.voxstroke.VoiceWaveView
+                android:id="@+id/voice_wave"
+                android:layout_width="@dimen/voice_wave_frame_width"
+                android:layout_height="@dimen/voice_wave_height"
+                android:layout_gravity="center"
+                android:importantForAccessibility="no" />
+
+            <ImageButton
+                android:id="@+id/microphone"
+                android:layout_width="@dimen/voice_microphone_size"
+                android:layout_height="@dimen/voice_microphone_size"
+                android:layout_gravity="center"
+                android:background="@drawable/microphone_background_idle"
+                android:contentDescription="@string/start_recording"
+                android:padding="@dimen/voice_microphone_inset"
+                android:src="@drawable/ic_microphone" />
+        </FrameLayout>
+
         <!--
             The detail slot. The second line of copy stays here so the code keeps
             working, but it stays out of sight unless a failure needs it; while
-            something is busy the shimmer takes this place instead, so the panel
-            never changes height.
+            something is busy the shimmer takes this place instead, right below the
+            microphone, so the panel never changes height.
         -->
         <FrameLayout
             android:layout_width="match_parent"
@@ -113,30 +147,6 @@
             </FrameLayout>
         </FrameLayout>
     </LinearLayout>
-
-    <!-- Centre: the microphone sits in the middle of the wave, so the wave can grow around it. -->
-    <FrameLayout
-        android:layout_width="@dimen/voice_wave_frame_width"
-        android:layout_height="@dimen/voice_wave_frame_height"
-        android:layout_gravity="center">
-
-        <io.github.sterramind.voxstroke.VoiceWaveView
-            android:id="@+id/voice_wave"
-            android:layout_width="@dimen/voice_wave_frame_width"
-            android:layout_height="@dimen/voice_wave_height"
-            android:layout_gravity="center"
-            android:importantForAccessibility="no" />
-
-        <ImageButton
-            android:id="@+id/microphone"
-            android:layout_width="@dimen/voice_microphone_size"
-            android:layout_height="@dimen/voice_microphone_size"
-            android:layout_gravity="center"
-            android:background="@drawable/microphone_background_idle"
-            android:contentDescription="@string/start_recording"
-            android:padding="@dimen/voice_microphone_inset"
-            android:src="@drawable/ic_microphone" />
-    </FrameLayout>
 
     <!-- Bottom row: settings on the left, a compact space key in the middle, send on the right. -->
     <LinearLayout

@@ -52,6 +52,7 @@
     <string name="advanced_section">고급 설정</string>
     <string name="vad_section">음성 감지</string>
     <string name="tab_general">일반</string>
+    <string name="tab_model_market">모델 마켓</string>
     <string name="punctuation_section">문장 부호</string>
     <string name="engine_section">인식 엔진</string>
     <string name="debug_section">디버그</string>
@@ -111,7 +112,6 @@
     <string name="open_third_party_notices">제3자 고지 보기</string>
     <string name="open_model_attribution">모델 출처 보기</string>
     <string name="open_onnx_notices">ONNX Runtime 고지 보기</string>
-    <string name="open_model_market">모델 관리</string>
     <string name="model_market_title">모델 관리</string>
     <string name="model_market_description">공식 릴리스 페이지에서 모델을 다운로드합니다. 파일은 기기에 저장되며 설정 화면에서 전환할 수 있습니다.</string>
     <string name="model_market_empty">현재 다운로드할 수 있는 모델이 없습니다.</string>

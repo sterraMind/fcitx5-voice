@@ -227,11 +227,6 @@
                 style="@style/SettingsPrimaryButton"
                 android:text="@string/import_model" />
 
-            <Button
-                android:id="@+id/open_model_market"
-                style="@style/SettingsSecondaryButton"
-                android:text="@string/open_model_market" />
-
             <View style="@style/SettingsDivider" />
 
             <com.google.android.material.materialswitch.MaterialSwitch
@@ -628,6 +623,13 @@
             </LinearLayout>
         </LinearLayout>
     </ScrollView>
+
+    <!-- ===== Tab 3: model market (fragment added lazily by SettingsActivity) ===== -->
+    <androidx.fragment.app.FragmentContainerView
+        android:id="@+id/model_market_container"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone" />
     </FrameLayout>
 
     <!-- Bottom bar: the two settings pages are switched from here. -->

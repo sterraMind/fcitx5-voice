@@ -8,4 +8,8 @@
         android:id="@+id/page_advanced"
         android:icon="@drawable/ic_settings"
         android:title="@string/advanced_section" />
+    <item
+        android:id="@+id/page_model_market"
+        android:icon="@drawable/ic_market"
+        android:title="@string/tab_model_market" />
 </menu>

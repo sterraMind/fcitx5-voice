@@ -52,6 +52,7 @@
     <string name="advanced_section">Advanced</string>
     <string name="vad_section">Voice detection</string>
     <string name="tab_general">General</string>
+    <string name="tab_model_market">Model market</string>
     <string name="punctuation_section">Punctuation</string>
     <string name="engine_section">Recognition engine</string>
     <string name="debug_section">Debug</string>
@@ -111,7 +112,6 @@
     <string name="open_third_party_notices">View third-party notices</string>
     <string name="open_model_attribution">View model attribution</string>
     <string name="open_onnx_notices">View ONNX Runtime notices</string>
-    <string name="open_model_market">Model management</string>
     <string name="model_market_title">Model management</string>
     <string name="model_market_description">Download models from their official release pages. Files are stored on this device and can be switched on the settings page.</string>
     <string name="model_market_empty">No downloadable models are available right now.</string>

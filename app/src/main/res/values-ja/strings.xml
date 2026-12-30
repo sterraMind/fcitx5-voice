@@ -52,6 +52,7 @@
     <string name="advanced_section">詳細設定</string>
     <string name="vad_section">音声検出</string>
     <string name="tab_general">一般</string>
+    <string name="tab_model_market">モデルマーケット</string>
     <string name="punctuation_section">句読点</string>
     <string name="engine_section">認識エンジン</string>
     <string name="debug_section">デバッグ</string>
@@ -111,7 +112,6 @@
     <string name="open_third_party_notices">サードパーティの通知を見る</string>
     <string name="open_model_attribution">モデルの帰属を見る</string>
     <string name="open_onnx_notices">ONNX Runtime の通知を見る</string>
-    <string name="open_model_market">モデル管理</string>
     <string name="model_market_title">モデル管理</string>
     <string name="model_market_description">公式リリースページからモデルをダウンロードします。ファイルは端末内に保存され、設定画面で切り替えられます。</string>
     <string name="model_market_empty">現在ダウンロードできるモデルはありません。</string>

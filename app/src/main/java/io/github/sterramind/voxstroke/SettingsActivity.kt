@@ -62,6 +62,7 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var permissionStatusIcon: ImageView
     private lateinit var generalScroll: View
     private lateinit var advancedScroll: View
+    private lateinit var modelMarketContainer: View
     private var installedModels: List<CatalogModel> = emptyList()
     private var correctionRules: List<CorrectionRule> = emptyList()
     // The punctuation-mode spinner offers KEEP/SMART/AUTO; OFF is derived from the master switch.
@@ -167,9 +168,6 @@ class SettingsActivity : AppCompatActivity() {
         findViewById<Button>(R.id.import_model).setOnClickListener {
             importModelLauncher.launch(arrayOf("application/zip", "application/x-zip-compressed", "*/*"))
         }
-        findViewById<Button>(R.id.open_model_market).setOnClickListener {
-            startActivity(Intent(this, ModelMarketActivity::class.java))
-        }
         findViewById<Button>(R.id.edit_correction_rules).setOnClickListener { showCorrectionRulesDialog() }
         findViewById<Button>(R.id.open_debug_logs).setOnClickListener {
             startActivity(Intent(this, DebugSessionsActivity::class.java))
@@ -228,22 +226,52 @@ class SettingsActivity : AppCompatActivity() {
         permissionStatusIcon = findViewById(R.id.permission_status_icon)
         generalScroll = findViewById(R.id.settings_scroll)
         advancedScroll = findViewById(R.id.advanced_scroll)
+        modelMarketContainer = findViewById(R.id.model_market_container)
     }
 
-    /** Bottom bar with two pages: index 0 = general, 1 = advanced. Only one is attached at a time. */
+    /** Bottom bar with three pages: index 0 = general, 1 = advanced, 2 = model market. Only one is attached at a time. */
     private fun bindTabs() {
         val nav = findViewById<BottomNavigationView>(R.id.settings_bottom_nav)
         nav.setOnItemSelectedListener { item ->
-            showTab(if (item.itemId == R.id.page_advanced) 1 else 0)
+            showTab(
+                when (item.itemId) {
+                    R.id.page_advanced -> 1
+                    R.id.page_model_market -> 2
+                    else -> 0
+                },
+            )
             true
         }
-        showTab(if (nav.selectedItemId == R.id.page_advanced) 1 else 0)
+        showTab(
+            when (nav.selectedItemId) {
+                R.id.page_advanced -> 1
+                R.id.page_model_market -> 2
+                else -> 0
+            },
+        )
     }
 
     private fun showTab(position: Int) {
-        val advanced = position == 1
-        generalScroll.visibility = if (advanced) View.GONE else View.VISIBLE
-        advancedScroll.visibility = if (advanced) View.VISIBLE else View.GONE
+        generalScroll.visibility = if (position == 0) View.VISIBLE else View.GONE
+        advancedScroll.visibility = if (position == 1) View.VISIBLE else View.GONE
+        // The market fragment is added once and only shown/hidden afterwards, so a
+        // download in progress survives tab switches; the view keeps its state.
+        modelMarketContainer.visibility = if (position == 2) View.VISIBLE else View.GONE
+        if (position == 2) {
+            // A freshly added fragment renders on its own onResume; an existing one
+            // re-renders here so external changes (imports, installs) show up.
+            ensureModelMarketFragment()?.refreshIfShown()
+        }
+    }
+
+    /** Adds [ModelMarketFragment] the first time its tab is shown; returns it when it already existed. */
+    private fun ensureModelMarketFragment(): ModelMarketFragment? {
+        val fragmentManager = supportFragmentManager
+        fragmentManager.findFragmentById(R.id.model_market_container)?.let { return it as? ModelMarketFragment }
+        fragmentManager.beginTransaction()
+            .add(R.id.model_market_container, ModelMarketFragment())
+            .commitNow()
+        return null
     }
 
     private fun populateSpinners() {

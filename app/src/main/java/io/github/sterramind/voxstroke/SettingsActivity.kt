@@ -678,9 +678,12 @@ class SettingsActivity : AppCompatActivity() {
     private fun copyAsrServerToken() {
         val token = asrServerTokenValue.text?.toString().orEmpty()
         if (token.isEmpty()) return
-        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        clipboard.setPrimaryClip(ClipData.newPlainText("voxstroke_asr_token", token))
-        Toast.makeText(this, R.string.asr_server_token_copied, Toast.LENGTH_SHORT).show()
+        val copied = runCatching {
+            val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            clipboard.setPrimaryClip(ClipData.newPlainText("voxstroke_asr_token", token))
+        }.isSuccess
+        val message = if (copied) R.string.asr_server_token_copied else R.string.asr_server_token_copy_failed
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
     }
 
     private fun openBatterySettings() {
@@ -708,7 +711,12 @@ class SettingsActivity : AppCompatActivity() {
             current.copy(enabled = enabled, port = port ?: current.port),
         )
         if (enabled) {
-            AsrServerService.start(this)
+            val started = runCatching { AsrServerService.start(this) }.isSuccess
+            if (!started) {
+                asrServerSwitch.isChecked = false
+                Toast.makeText(this, R.string.asr_server_start_failed, Toast.LENGTH_LONG).show()
+                return
+            }
             if (showToast) {
                 Toast.makeText(this, R.string.asr_server_restarting, Toast.LENGTH_SHORT).show()
             }

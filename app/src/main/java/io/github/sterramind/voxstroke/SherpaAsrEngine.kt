@@ -305,10 +305,17 @@ internal class SherpaAsrEngine(
                 "VAD_STATS frames=${stats.frameCount} speechFrames=${stats.speechFrameCount} " +
                         "maxProbability=${stats.maxProbability}",
             )
-            if (shouldDecodeFullRecording(vadSegmentCount, samples.size)) {
-                Log.w(TAG, "VAD_FALLBACK samples=${samples.size}")
+            if (shouldDecodeFullRecording(vadSegmentCount, samples.size, stats.speechFrameCount)) {
+                Log.w(TAG, "VAD_FALLBACK samples=${samples.size} speechFrames=${stats.speechFrameCount}")
                 decode(samples.toNormalizedFloatArray())?.let(::listOf).orEmpty()
             } else {
+                if (vadSegmentCount == 0 && samples.isNotEmpty()) {
+                    Log.i(
+                        TAG,
+                        "VAD_SILENT samples=${samples.size} speechFrames=${stats.speechFrameCount} " +
+                                "maxProbability=${stats.maxProbability}",
+                    )
+                }
                 results
             }
         } finally {
@@ -404,5 +411,13 @@ internal class SherpaAsrEngine(
     }
 }
 
-internal fun shouldDecodeFullRecording(vadSegmentCount: Int, bufferedSampleCount: Int): Boolean =
-    vadSegmentCount == 0 && bufferedSampleCount > 0
+/**
+ * VAD cut no segment. The whole recording is decoded only when it still holds speech evidence, so
+ * short words below the segmentation minimum are kept while silence never reaches the model
+ * (SenseVoice turns short silent recordings into 1–6 characters of text).
+ */
+internal fun shouldDecodeFullRecording(vadSegmentCount: Int, bufferedSampleCount: Int, speechFrameCount: Int): Boolean =
+    vadSegmentCount == 0 && bufferedSampleCount > 0 && speechFrameCount >= FALLBACK_MIN_SPEECH_FRAMES
+
+/** Two VAD frames are 64 ms; a single frame above the threshold is a click, not speech. */
+private const val FALLBACK_MIN_SPEECH_FRAMES = 2

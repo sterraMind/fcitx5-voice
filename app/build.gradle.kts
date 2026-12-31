@@ -99,5 +99,10 @@ dependencies {
     implementation("androidx.activity:activity:1.13.0")
     implementation("androidx.appcompat:appcompat:1.7.1")
     implementation("com.google.android.material:material:1.14.0")
+    // Local ASR HTTP server (openspec change phone-asr-http-server).
+    implementation("io.ktor:ktor-server-core:3.6.3")
+    implementation("io.ktor:ktor-server-cio:3.6.3")
+    implementation("io.ktor:ktor-server-websockets:3.6.3")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("io.ktor:ktor-server-test-host:3.6.3")
 }

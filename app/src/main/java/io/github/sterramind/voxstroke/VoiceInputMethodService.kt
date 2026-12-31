@@ -162,6 +162,9 @@ class VoiceInputMethodService : InputMethodService() {
 
     @Volatile
     private var debugRecorder: DebugRecorder? = null
+    /** 最近一次缓存命中（模型切换）耗时毫秒；-1 表示未测量。录制开始时交给 DebugRecorder 写入 meta.json。 */
+    @Volatile
+    private var lastModelSwitchMs: Long = -1L
     @Volatile
     private var llmProvider: LLMProvider? = null
 
@@ -470,6 +473,11 @@ class VoiceInputMethodService : InputMethodService() {
         recordingStartedAtMs = System.currentTimeMillis()
         val settings = loadedAsrSettings ?: AppSettings(this).load()
         debugRecorder = if (settings.debugModeEnabled) DebugRecorder(applicationContext, settings) else null
+        // 面板打开时的缓存命中发生在录制开始之前，把最近一次切换耗时带入本会话的调试记录。
+        if (lastModelSwitchMs >= 0) {
+            debugRecorder?.recordModelSwitchLatency(lastModelSwitchMs)
+            lastModelSwitchMs = -1L
+        }
         val llm = AppSettings(this).loadLlmSettings()
         llmProvider = if (llm.enabled && llm.baseUrl.isNotBlank() && llm.model.isNotBlank()) {
             OpenAiCompatibleLLMProvider(llm.baseUrl, llm.apiKey, llm.model)
@@ -701,11 +709,20 @@ class VoiceInputMethodService : InputMethodService() {
         trigger: String,
         isCancelled: () -> Boolean,
     ): SherpaAsrEngine? {
+        val acquireStartedNanos = System.nanoTime()
         val entry = engineCache.get(settings.modelId)
         val cached = entry.value
         if (entry.state == RecognizerCache.State.READY && cached != null && entry.meta == settings) {
             // 复用已初始化的引擎：模型切换/再次输入时跳过 ONNX 加载。
-            Log.i(TAG, "MODEL_INIT_REUSED modelId=${settings.modelId} loadMs=${entry.loadElapsedNanos / 1_000_000}")
+            // reuseMs 是本次缓存命中的实际耗时；firstLoadMs 是该条目首次加载（构建）的耗时。
+            val reuseMs = (System.nanoTime() - acquireStartedNanos) / 1_000_000
+            Log.i(
+                TAG,
+                "MODEL_INIT_REUSED modelId=${settings.modelId} reuseMs=$reuseMs " +
+                    "firstLoadMs=${entry.loadElapsedNanos / 1_000_000}",
+            )
+            lastModelSwitchMs = reuseMs
+            debugRecorder?.recordModelSwitchLatency(reuseMs)
             return cached
         }
         val startedNanos = System.nanoTime()

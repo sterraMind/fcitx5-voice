@@ -185,6 +185,9 @@
             android:layout_height="@dimen/voice_space_key_height"
             android:background="@drawable/space_key_background"
             android:contentDescription="@string/space_key"
+            android:src="@drawable/ic_space"
+            android:tint="@color/voice_icon_muted"
+            tools:ignore="UseAppTint"
             android:tooltipText="@string/space_key" />
 
         <Space

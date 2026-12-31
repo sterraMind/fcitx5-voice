@@ -67,6 +67,8 @@ internal class AsrServerService : Service(), AsrServerBackend {
         executor = Executors.newSingleThreadExecutor { runnable ->
             Thread(runnable, "asr-server").apply { isDaemon = true }
         }
+        // 与输入法共享同一个驻留协调器；服务端先启动时由服务端安装默认释放路径。
+        residency = AsrEngineHost.residency(this, scheduler)
         AsrEngineHost.addReleaseListener(engineReleaseListener)
     }
 
@@ -267,10 +269,33 @@ internal class AsrServerService : Service(), AsrServerBackend {
         // 服务停止时释放共享引擎；输入法仍持有占用时留给输入法处理。
         val currentResidency = residency
         if (currentResidency != null && !currentResidency.holdsOwner(AsrEngineHost.OWNER_IME)) {
-            loadedModelId?.let { AsrEngineHost.cache.evict(it) }
+            releaseEnginesAndPurge()
         }
         loadedModelId = null
         loadedProvider = null
+    }
+
+    /**
+     * 在执行器线程上释放共享缓存里的全部引擎，并在确实释放了引擎时归还一次本地内存。
+     * 整条释放路径只调用一次 [NativeHeapRelease.release]，不按引擎个数重复调用；
+     * 释放数量为 0 时不归还。日志语义与输入法路径的 RESIDENCY_RELEASE 一致。
+     */
+    private fun releaseEnginesAndPurge() {
+        val current = executor ?: return
+        current.execute {
+            val result = AsrServerRelease.releaseAndPurge(
+                cache = AsrEngineHost.cache,
+                releaser = { it.release() },
+                purge = { NativeHeapRelease.release() },
+            ) ?: return@execute
+            // 共享缓存被释放，通知使用方（输入法）清掉持有的引擎引用。
+            AsrEngineHost.notifyReleaseListeners()
+            android.util.Log.i(
+                TAG,
+                "ASR_SERVER_RELEASE releasedEngines=${result.releasedEngines} " +
+                    "purgeMode=${result.purgeMode} purgeMs=${result.purgeMs}",
+            )
+        }
     }
 
     private fun startAsForeground(settings: AsrServerSettings) {

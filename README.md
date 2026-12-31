@@ -20,6 +20,7 @@ Compared with upstream Fcitx5 SenseVoice:
 - **Hardware acceleration options**: CPU, QNN, and NNAPI providers with automatic CPU fallback. Standard ONNX models stay on CPU unless a precompiled QNN context binary and QNN libraries are supplied; NNAPI is available but was slower than CPU in our benchmark (see [Known limitations](#known-limitations)).
 - **Text post-processing modes**: punctuation (`smart`, `auto`, `off`), capitalization (`as_spoken`, `sentence`, `lowercase`, `uppercase`), ITN, and user-defined `from=>to` auto-correction rules.
 - **Debug recording (off by default)**: optionally records the session audio, raw ASR text, and final text to app-private storage, with an in-app viewer to share or delete sessions. Nothing is uploaded.
+- **Local ASR server (off by default)**: turns the phone into a speech-recognition endpoint other devices can call over the LAN. HTTP `POST /v1/audio/transcriptions` for whole files and a WebSocket at `/v1/audio/stream` for streaming, both behind a Bearer token. The server never opens the microphone; the client sends audio it already captured, and the audio is decoded in memory only. See [Local ASR server](#local-asr-server).
 - **Release automation**: tagging `v*` builds and publishes a signed standalone APK via GitHub Actions.
 
 ## Architecture
@@ -133,6 +134,42 @@ Open **Voxstroke** from the launcher. The settings page provides:
 - debug mode switch, save-audio option, and the debug session viewer.
 
 Settings are stored in app-private preferences and applied by rebuilding the recognizer the next time the voice panel opens (no network involved).
+
+## Local ASR server
+
+Off by default. Turning on **Settings → Local ASR server** starts a foreground service that listens on a TCP port (default `8765`) and accepts speech-recognition requests from other devices on the network. The server never opens the microphone: a client sends audio it already captured, and the audio is decoded in memory only, never written to disk.
+
+Requests are authenticated with a Bearer token shown in Settings (copyable, regenerable). The server never starts the microphone, and it does not initiate outbound connections.
+
+### Endpoints
+
+| Method | Path | Auth | Purpose |
+|---|---|---|---|
+| `GET` | `/health` | no | Liveness probe; returns `{"status":"ok","model":"…","provider":"…"}` |
+| `POST` | `/v1/audio/transcriptions` | Bearer | Whole-file transcription |
+| `WS` | `/v1/audio/stream` | Bearer | Streaming transcription |
+
+`POST /v1/audio/transcriptions` takes `multipart/form-data` with a `file` part containing 16 kHz mono 16-bit PCM WAV, and replies `200` with `{"text":"…"}`. Errors: `400` malformed or unsupported audio, `401` missing or wrong token, `413` body over the 50 MB limit, `415` unsupported content type, `500` recognizer failure.
+
+`WS /v1/audio/stream` accepts binary frames of 16 kHz mono PCM16 and a final text frame `{"type":"end"}`. The server pushes `{"type":"partial","text":"…"}` after each speech segment and `{"type":"final","text":"…"}` at the end, then closes. A second concurrent stream gets `{"type":"error","code":"busy"}`; audio that is not 16-bit PCM gets `{"type":"error","code":"invalid_audio"}`. Only one streaming session runs at a time, and a single session is capped at 600 seconds of audio.
+
+### Listening address
+
+The server binds `0.0.0.0` by default. When a `tailscale0` interface is up, it binds that interface's address instead, so the service is reachable over the tailnet rather than the whole LAN. Settings shows the effective address.
+
+### Example
+
+```bash
+# Health probe (no token needed)
+curl http://PHONE:8765/health
+
+# Whole-file transcription
+curl -X POST http://PHONE:8765/v1/audio/transcriptions \
+  -H "Authorization: Bearer $TOKEN" \
+  -F "file=@recording.wav"
+```
+
+Audio must be 16 kHz mono 16-bit PCM WAV; convert other input with `ffmpeg -i input -ar 16000 -ac 1 -c:a pcm_s16le out.wav`.
 
 ## Offline guarantee
 

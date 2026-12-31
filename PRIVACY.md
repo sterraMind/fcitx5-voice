@@ -9,10 +9,11 @@ Voxstroke performs speech recognition locally on the Android device.
 - Recognized text is sent only to the currently active Android `InputConnection`, which belongs to the app and field selected by the user.
 - Diagnostic logs contain operational metadata such as durations, sample counts, result lengths, and errors. They do not contain raw PCM or complete transcripts.
 - A model package imported by the user is stored in app-private storage together with its manifest metadata (license and source URL). The app does not upload or download model packages.
+- Local ASR server (off by default): when the user enables **Settings → Local ASR server**, a foreground service listens on a TCP port and accepts audio from other devices or apps. The server never starts the microphone; the client sends audio it already captured. Requests are authenticated with a per-installation token the user can view, copy, and regenerate. Audio is decoded in memory and never written to storage. The listening address is shown in Settings, and a Tailscale interface, when present, is preferred so the server is not exposed to the whole local network. Turning the switch off or using the notification's stop action stops the service.
 
 ## Collection and sharing
 
-The app contains no analytics, advertising, telemetry, account system, cloud ASR, or runtime model downloader. It does not request Android's `INTERNET` permission. The project operator therefore does not collect or share personal data through the app.
+The app contains no analytics, advertising, telemetry, account system, or cloud ASR. The project operator therefore does not collect or share personal data through the app. The `INTERNET` permission is used for user-initiated model downloads and, when the user enables it, for the optional local ASR server to accept inbound connections; the app itself does not send audio or transcripts anywhere.
 
 The destination app, Android system services, keyboard framework, and device vendor operate under their own privacy terms. This document describes only Voxstroke itself.
 

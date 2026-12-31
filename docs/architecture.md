@@ -57,9 +57,33 @@ Users can import additional local model ZIP packages from Settings. `ModelManage
 
 Recognition language, selected model, punctuation, auto-correction rules, inverse text normalization, VAD threshold preset, and endpoint silence are stored in app-private `SharedPreferences`. `onStartInputView()` compares the stored settings with the loaded engine configuration. A change queues a replacement recognizer on the single ASR executor; an initialization generation prevents an older, slower initialization from replacing a newer configuration. The previous native engine is released only after its replacement is ready.
 
+## Local ASR server
+
+`AsrServerService` is a foreground service (`foregroundServiceType="specialUse"`) that is off unless the user enables it in Settings. It hosts `AsrHttpServer`, a Ktor CIO server, and implements `AsrServerBackend` so the HTTP layer stays free of Android types and can be unit-tested against a fake recognizer.
+
+```text
+client (LAN / tailnet)
+  → Ktor CIO, Bearer token checked before route resolution
+  ├── GET  /health                  no auth, liveness only
+  ├── POST /v1/audio/transcriptions multipart WAV → PcmWav.parse → decode
+  └── WS   /v1/audio/stream         binary PCM16 frames, {"type":"end"} to finish
+  → AsrServerService backend
+  → AsrEngineHost (shared RecognizerCache, capacity 2)
+  → SherpaAsrEngine on the single "asr-server" executor thread
+```
+
+Decoding is serialized: one decode task at a time, shared by HTTP transcriptions and WebSocket streams, because sherpa-onnx offline streams are not safe to run concurrently on one engine. The service never opens the microphone; the client supplies audio it already captured.
+
+`AsrEngineHost` owns the `RecognizerCache` so the IME and the server share one pool of at most two engines instead of each building their own. `EngineResidency.holdsOwner()` lets the server tell whether the IME still needs an engine before evicting it. The server follows the model-residency setting: with a non-resident setting the engine is released after the idle timeout and reloaded on the next request; with `RESIDENT` it is released when the service stops.
+
+`PcmWav` parses 16-bit PCM WAV, picks the first channel when the file is stereo, and resamples to 16 kHz by linear interpolation. It rejects files that are not RIFF/WAVE, not PCM, or not 16-bit.
+
+Only one WebSocket session runs at a time; a second connection receives `{"type":"error","code":"busy"}` and is closed. A session is capped at 600 seconds of audio plus a 60-second wall-clock grace, so a client that connects and sends nothing cannot hold the decoder forever.
+
 ## Offline and privacy properties
 
-- `INTERNET` permission is declared solely for downloading user-selected models in the Model Market (`ModelDownloadManager`).
+- `INTERNET` permission is declared for downloading user-selected models in the Model Market (`ModelDownloadManager`) and, when the user enables it, for the optional local ASR server to accept inbound connections. The app never initiates an outbound connection with audio or transcript data.
 - Speech recognition has no cloud fallback and always runs on-device via sherpa-onnx.
-- Audio is bounded in memory; it is not written to shared or private storage.
+- Audio is bounded in memory; it is not written to shared or private storage. The local ASR server decodes uploaded audio in memory and discards it.
+- The local ASR server is off by default, requires a Bearer token, and binds a Tailscale interface address in preference to `0.0.0.0` when one is present.
 - Logs contain durations, sample counts, result lengths, and error diagnostics, never raw PCM or complete transcript text.

@@ -20,6 +20,7 @@
 - **硬件加速选项**：提供 CPU、QNN、NNAPI 三种推理提供方，不可用时自动回退 CPU。普通 ONNX 模型默认走 CPU；QNN 需要预编译的上下文二进制与 QNN 系统库；NNAPI 可用，但在本机基准测试中比 CPU 慢（见「已知限制」）。
 - **文本后处理模式**：标点模式（`smart`、`auto`、`off`）、大小写模式（`as_spoken`、`sentence`、`lowercase`、`uppercase`）、ITN 与自定义 `from=>to` 自动纠错规则。
 - **调试记录（默认关闭）**：可选记录本次识别的音频、原始识别文本与最终文本，仅保存在应用私有目录，并可在应用内查看、分享或删除；不会上传。
+- **本地 ASR 服务（默认关闭）**：把手机变成一个语音识别端点，局域网内其他设备可以通过 HTTP `POST /v1/audio/transcriptions` 提交整段音频，或通过 WebSocket `/v1/audio/stream` 流式提交，两者都要带 Bearer token。服务不会打开麦克风，客户端发送的是自己已经录好的音频，音频只在内存中解码。详见[本地 ASR 服务](#本地-asr-服务)。
 - **自动发布**：推送 `v*` 标签后由 GitHub Actions 构建并发布已签名的独立 APK。
 
 ## 架构
@@ -133,6 +134,42 @@ adb shell ime set io.github.sterramind.voxstroke/.VoiceInputMethodService
 - 调试模式开关、是否保存调试音频，以及调试记录查看器。
 
 设置保存在应用私有偏好中，下次打开语音面板时重建本地识别器后生效，全程不需要网络。
+
+## 本地 ASR 服务
+
+默认关闭。在**设置 → 本地 ASR 服务**中打开后，应用启动一个前台服务，在 TCP 端口（默认 `8765`）上监听，接受局域网内其他设备的识别请求。服务不会打开麦克风：客户端把自己已经录好的音频发过来，音频只在内存中解码，绝不写入磁盘。
+
+所有请求（健康检查除外）都要带设置页里显示、可复制、可重新生成的 Bearer token。服务自身不会主动向外发起连接。
+
+### 接口
+
+| 方法 | 路径 | 鉴权 | 用途 |
+|---|---|---|---|
+| `GET` | `/health` | 无 | 存活探测，返回 `{"status":"ok","model":"…","provider":"…"}` |
+| `POST` | `/v1/audio/transcriptions` | Bearer | 整段音频转写 |
+| `WS` | `/v1/audio/stream` | Bearer | 流式转写 |
+
+`POST /v1/audio/transcriptions` 接收 `multipart/form-data`，`file` 字段是 16 kHz 单声道 16-bit PCM WAV，成功返回 `200` 与 `{"text":"…"}`。错误码：`400` 音频格式不合法、`401` token 缺失或错误、`413` 请求体超过 50 MB、`415` Content-Type 不支持、`500` 识别器失败。
+
+`WS /v1/audio/stream` 接收 16 kHz 单声道 PCM16 的二进制帧，并以文本帧 `{"type":"end"}` 结束。服务端在每段语音识别后推送 `{"type":"partial","text":"…"}`，结束时推送 `{"type":"final","text":"…"}`，然后关闭连接。同一时间只允许一个流式会话，第二个连接会收到 `{"type":"error","code":"busy"}`；不是 16-bit PCM 的数据会收到 `{"type":"error","code":"invalid_audio"}`。单个流式会话最长 600 秒音频。
+
+### 监听地址
+
+默认绑定 `0.0.0.0`。检测到 `tailscale0` 接口时改为绑定该接口的地址，这样服务只在 tailnet 内可达，不会暴露给整个局域网。设置页会显示实际生效的地址。
+
+### 示例
+
+```bash
+# 健康检查（不需要 token）
+curl http://PHONE:8765/health
+
+# 整段转写
+curl -X POST http://PHONE:8765/v1/audio/transcriptions \
+  -H "Authorization: Bearer $TOKEN" \
+  -F "file=@recording.wav"
+```
+
+音频必须是 16 kHz 单声道 16-bit PCM WAV，其他格式先用 `ffmpeg -i input -ar 16000 -ac 1 -c:a pcm_s16le out.wav` 转换。
 
 ## 离线与隐私
 

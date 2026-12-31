@@ -8,4 +8,4 @@
 - [x] 6. 发布 APK 体积：对比合并前后 `assembleRelease -PbundleModelsInRelease=true` 的 APK 文件大小，差值不超过 100 KB。已知事实（2026-12-31）：增量调试构建 385,517,671 字节里的约 21.8 MB 空白是增量打包删除旧 `libonnxruntime.so` 条目留下的产物；同一份代码在干净构建目录下的调试 APK 是 362,967,723 字节（非条目字节 232 KB），与不含本变更的构建相差不到 0.5 MB。验证：记录两个发布 APK 的大小。
 - [x] 7. `./gradlew --no-daemon test lintDebug assembleDebug` 通过，按 Conventional Commits 提交（`feat(memory): ...`、`build: ...`、`ci: ...`）。
 - [ ] 8. 一加 13（`100.64.0.10:5555`）安装验证：档位切换与释放后再次识别正常，无 ANR/崩溃（按用户指示暂缓）。
-- [ ] 9. `phone-asr-http-server` 合并后，在服务停止释放引擎处调用 `NativeHeapRelease.release()`，与输入法路径一致（随该分支完成）。
+- [x] 9. `phone-asr-http-server` 合并后，在服务停止释放引擎处调用 `NativeHeapRelease.release()`，与输入法路径一致（随该分支完成）。证据（2026-12-31）：`AsrServerService.releaseEnginesAndPurge()` 在 asr-server 执行器线程上经 `AsrServerRelease.releaseAndPurge` 释放引擎，释放数量大于 0 时调用一次 `NativeHeapRelease.release()` 并记录 `ASR_SERVER_RELEASE` 日志；`:app:testDebugUnitTest` 143 项全部通过（含新增 `AsrServerReleaseTest`），`:app:lintDebug` 0 错误，`:app:assembleDebug` 成功。

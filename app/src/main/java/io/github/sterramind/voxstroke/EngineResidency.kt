@@ -29,6 +29,9 @@ internal class EngineResidency(
 
     fun activeOwnerCount(): Int = activeOwners.size
 
+    /** 指定 owner 是否仍持有模型；本地 ASR 服务停止时据此判断能否释放输入法正在用的引擎。 */
+    fun holdsOwner(owner: String): Boolean = synchronized(activeOwners) { owner in activeOwners }
+
     fun acquire(owner: String) {
         activeOwners += owner
         cancelPendingRelease()

@@ -157,6 +157,21 @@ internal data class LlmSettings(
     }
 }
 
+/**
+ * 本地 ASR HTTP 服务设置（openspec phone-asr-http-server）。
+ * 默认关闭：只有用户主动打开开关后 [AsrServerService] 才会监听端口。
+ */
+internal data class AsrServerSettings(
+    val enabled: Boolean = false,
+    val port: Int = DEFAULT_PORT,
+    /** 首次开启时生成，之后保持不变；设置页可查看与复制。 */
+    val token: String = "",
+) {
+    companion object {
+        const val DEFAULT_PORT = 8765
+    }
+}
+
 internal data class AsrSettings(
     val language: RecognitionLanguage = RecognitionLanguage.AUTO,
     val useInverseTextNormalization: Boolean = true,
@@ -290,6 +305,40 @@ internal class AppSettings(context: Context) {
             .apply()
     }
 
+    fun loadAsrServerSettings(): AsrServerSettings = AsrServerSettings(
+        enabled = preferences.getBoolean(KEY_ASR_SERVER_ENABLED, false),
+        port = preferences.getInt(KEY_ASR_SERVER_PORT, AsrServerSettings.DEFAULT_PORT),
+        token = preferences.getString(KEY_ASR_SERVER_TOKEN, "").orEmpty(),
+    )
+
+    fun saveAsrServerSettings(settings: AsrServerSettings) {
+        preferences.edit()
+            .putBoolean(KEY_ASR_SERVER_ENABLED, settings.enabled)
+            .putInt(KEY_ASR_SERVER_PORT, settings.port)
+            .putString(KEY_ASR_SERVER_TOKEN, settings.token)
+            .apply()
+    }
+
+    /**
+     * 读取服务 token；没有时生成一个 32 字节随机值并保存。
+     * 用 commit 而不是 apply：紧接着服务就要用这个值校验请求。
+     */
+    fun loadOrCreateAsrServerToken(): String {
+        val stored = preferences.getString(KEY_ASR_SERVER_TOKEN, "").orEmpty()
+        if (stored.isNotEmpty()) return stored
+        return regenerateAsrServerToken()
+    }
+
+    /**
+     * 生成并保存一个新的 token，返回新值。设置页的「重新生成」按钮调用它；
+     * 用 commit 而不是 apply，保证服务重启前新值已经落盘。
+     */
+    fun regenerateAsrServerToken(): String {
+        val generated = generateAsrServerToken()
+        preferences.edit().putString(KEY_ASR_SERVER_TOKEN, generated).commit()
+        return generated
+    }
+
     fun save(settings: AsrSettings) {
         preferences.edit()
             .putString(KEY_LANGUAGE, settings.language.code)
@@ -342,5 +391,8 @@ internal class AppSettings(context: Context) {
         const val KEY_LLM_BASE_URL = "llm_base_url"
         const val KEY_LLM_API_KEY = "llm_api_key"
         const val KEY_LLM_MODEL = "llm_model"
+        const val KEY_ASR_SERVER_ENABLED = "asr_server_enabled"
+        const val KEY_ASR_SERVER_PORT = "asr_server_port"
+        const val KEY_ASR_SERVER_TOKEN = "asr_server_token"
     }
 }

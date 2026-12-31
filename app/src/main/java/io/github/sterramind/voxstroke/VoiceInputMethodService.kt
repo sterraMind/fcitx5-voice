@@ -66,12 +66,12 @@ class VoiceInputMethodService : InputMethodService() {
     /**
      * 已初始化识别引擎的 LRU 缓存（上限 2 个）：切回用过的模型时直接复用，不必重新加载 ONNX。
      * 淘汰/清空时由 [RecognizerCache] 回调 [SherpaAsrEngine.release] 归还内存。
+     * 与本地 ASR 服务共享同一实例（见 [AsrEngineHost]），两侧不会各自加载一份模型。
      */
-    private val engineCache = RecognizerCache<SherpaAsrEngine>(
-        capacity = 2,
-        loader = { error("engines are built explicitly in initializeAsr") },
-        onEvict = { it.release() },
-    )
+    private val engineCache: RecognizerCache<SherpaAsrEngine> get() = AsrEngineHost.cache
+
+    /** 空闲释放引擎时清掉本服务持有的引擎引用。 */
+    private val engineReleaseListener = { asrEngine = null }
 
     private lateinit var engineResidency: EngineResidency
 
@@ -171,14 +171,9 @@ class VoiceInputMethodService : InputMethodService() {
         super.onCreate()
         androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(AppSettings(this).loadUiTheme().appCompatMode)
         window?.window?.configureDisplayCutout()
-        engineResidency = EngineResidency.shared {
-            EngineResidency(
-                scheduler = residencyScheduler,
-                loadResidency = { AppSettings(this).loadModelResidency() },
-                isBusy = ::isRecognitionBusy,
-                releaseEngines = ::releaseLoadedEngines,
-            )
-        }
+        engineResidency = AsrEngineHost.residency(this, residencyScheduler)
+        AsrEngineHost.imeBusyProvider = { isRecognitionBusy() }
+        AsrEngineHost.addReleaseListener(engineReleaseListener)
         applicationContext
             .getSharedPreferences(AppSettings.PREFERENCES_NAME, Context.MODE_PRIVATE)
             .registerOnSharedPreferenceChangeListener(residencyPrefsListener)
@@ -286,15 +281,6 @@ class VoiceInputMethodService : InputMethodService() {
         ) || recordingSessionActive
     }
 
-    private fun releaseLoadedEngines() {
-        executeAsr {
-            val released = engineCache.readyModelIds().size
-            engineCache.release()
-            asrEngine = null
-            Log.i(TAG, "RESIDENCY_RELEASE releasedEngines=$released")
-        }
-    }
-
     private fun onResidencySettingChanged() {
         // 档位变化：常驻档会取消排程，其余档位按新空闲时长重排（面板使用中则不排程）。
         engineResidency.scheduleIdleRelease()
@@ -305,12 +291,20 @@ class VoiceInputMethodService : InputMethodService() {
         applicationContext
             .getSharedPreferences(AppSettings.PREFERENCES_NAME, Context.MODE_PRIVATE)
             .unregisterOnSharedPreferenceChangeListener(residencyPrefsListener)
-        EngineResidency.reset()
+        AsrEngineHost.removeReleaseListener(engineReleaseListener)
+        AsrEngineHost.imeBusyProvider = null
+        // 本地 ASR 服务还在跑时引擎缓存归它管：这里只清掉自己的引用，不释放共享引擎。
+        val serverRunning = AsrServerService.isRunning
+        if (!serverRunning) {
+            EngineResidency.reset()
+        }
         debugRecorder?.finish((System.currentTimeMillis() - recordingStartedAtMs).coerceAtLeast(0L))
         debugRecorder = null
         recorder().release()
         asrExecutor.execute {
-            engineCache.release()
+            if (!serverRunning) {
+                engineCache.release()
+            }
             asrEngine = null
         }
         asrExecutor.shutdown()

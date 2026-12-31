@@ -8,6 +8,10 @@
          the typed foreground-service permission for background transfers). -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!-- Local ASR HTTP server runs as a `specialUse` foreground service (openspec phone-asr-http-server). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- The server's own notification tells the user it is listening and offers a stop action. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:allowBackup="false"
@@ -68,6 +72,17 @@
             android:name=".ModelDownloadService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+
+        <!-- Local ASR HTTP server (openspec phone-asr-http-server). Off by default: the user
+             turns it on in settings, and the notification carries a stop action. -->
+        <service
+            android:name=".AsrServerService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="local_asr_http_server" />
+        </service>
 
         <service
             android:name=".VoiceInputMethodService"

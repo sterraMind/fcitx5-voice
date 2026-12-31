@@ -74,6 +74,9 @@ internal class AsrServerService : Service(), AsrServerBackend {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
+            // 通知栏的「停止服务」：同步把设置里的开关写成关闭，避免设置页显示「已启用」而服务已经停止。
+            val store = AppSettings(this)
+            store.saveAsrServerSettings(store.loadAsrServerSettings().copy(enabled = false))
             stopServer()
             stopSelf()
             return START_NOT_STICKY

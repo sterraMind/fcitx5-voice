@@ -10,3 +10,4 @@
 - [ ] 8. 真机验证（小米 10S `100.64.0.8:5555`）：开启服务后用 PC `curl` 访问 `http://100.64.0.8:8765/health` 与 `/v1/audio/transcriptions` 上传 `zh.wav`，核对无 token 返回 401、带 token 返回文本、息屏后仍可访问、通知停止按钮有效；再用 WebSocket 客户端（如 `websocat` 或仓库内测试脚本）验证一段两段语音的 `partial`/`final` 序列与 `busy` 错误；记录命令与日志到 `docs/internal/`。
 - [ ] 9. 测试机 B（一加 13 `100.64.0.10:5555`）仅安装验证。
 - [x] 10. 运行 `./gradlew --no-daemon test lintDebug assembleDebug` 通过。
+- [ ] 11. 设置页开关与真实状态一致：通知栏「停止服务」会把设置写成关闭；此后无论设置页在后台（之后经历 onPause）还是就在通知栏下方（通知栏收起后窗口重新获得焦点），开关都同步为关闭，过期的开启状态不得写回偏好；应用进程被结束后设置里残留的「已启用」，在再次打开设置页时清除为关闭且不自动启动服务。验证：`SettingsActivity.syncAsrServerSwitch` / `asrServerSwitchIsStale`；真机上「开启 → 退到后台 → 通知栏停止 → 回到设置页」、「开启 → 设置页在通知栏下方 → 通知栏停止 → 收起通知栏」与「强行停止应用 → 打开设置页」三种流程核对开关、偏好与服务状态。

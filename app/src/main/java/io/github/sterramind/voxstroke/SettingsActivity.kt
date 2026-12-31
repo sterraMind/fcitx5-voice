@@ -61,6 +61,9 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var debugModeSwitch: MaterialSwitch
     private lateinit var debugSaveAudioSwitch: MaterialSwitch
     private lateinit var asrServerSwitch: MaterialSwitch
+
+    /** 为 true 时表示开关正在被代码同步，监听器不应据此启动或停止服务。 */
+    private var syncingAsrServerSwitch = false
     private lateinit var asrServerPort: EditText
     private lateinit var asrServerTokenValue: TextView
     private lateinit var asrServerListenValue: TextView
@@ -206,6 +209,7 @@ class SettingsActivity : AppCompatActivity() {
         renderImeState()
         renderPermissionState()
         renderAsrServerNotificationPermission()
+        syncAsrServerSwitch()
         renderAsrServerListen()
         // Pick up models installed from the model market while this screen was paused.
         refreshModels()
@@ -214,8 +218,18 @@ class SettingsActivity : AppCompatActivity() {
     override fun onPause() {
         settingsStore.save(readSettings())
         settingsStore.saveLlmSettings(readLlmSettings())
-        settingsStore.saveAsrServerSettings(readAsrServerSettings())
+        // 开关上的开启状态可能已经过期（服务刚被通知栏的「停止服务」停掉），过期的开启状态不能写回设置。
+        val asrServer = readAsrServerSettings()
+        settingsStore.saveAsrServerSettings(
+            if (asrServer.enabled && asrServerSwitchIsStale()) asrServer.copy(enabled = false) else asrServer,
+        )
         super.onPause()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        // 通知栏收起后窗口重新拿到焦点；这段时间里服务可能已经被通知栏的「停止服务」停掉。
+        if (hasFocus) syncAsrServerSwitch()
     }
 
     private fun bindViews() {
@@ -639,12 +653,36 @@ class SettingsActivity : AppCompatActivity() {
             openBatterySettings()
         }
         asrServerSwitch.setOnCheckedChangeListener { _, checked ->
+            if (syncingAsrServerSwitch) return@setOnCheckedChangeListener
             settingsStore.saveAsrServerSettings(
                 settingsStore.loadAsrServerSettings().copy(enabled = checked),
             )
             applyAsrServerState(checked, showToast = true)
         }
     }
+
+    /**
+     * 让开关与真实状态一致，不触发启停：
+     * 通知栏的「停止服务」会把设置写成关闭，服务随进程结束后设置里也可能留着过期的「已启用」。
+     */
+    private fun syncAsrServerSwitch() {
+        if (!AsrServerService.isRunning) {
+            val current = settingsStore.loadAsrServerSettings()
+            if (current.enabled) settingsStore.saveAsrServerSettings(current.copy(enabled = false))
+        }
+        val enabled = settingsStore.loadAsrServerSettings().enabled
+        if (asrServerSwitch.isChecked == enabled) return
+        syncingAsrServerSwitch = true
+        try {
+            asrServerSwitch.isChecked = enabled
+        } finally {
+            syncingAsrServerSwitch = false
+        }
+    }
+
+    /** 开关显示开启，但服务已经不在运行，或者设置里的启用状态已经被写成关闭：这个开启状态是过期的。 */
+    private fun asrServerSwitchIsStale(): Boolean =
+        !AsrServerService.isRunning || !settingsStore.loadAsrServerSettings().enabled
 
     private fun showAsrServerToken(token: String) {
         asrServerTokenValue.text = token

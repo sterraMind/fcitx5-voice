@@ -85,14 +85,15 @@ internal class RecognizerCache<V : Any>(
         entries.clear()
     }
 
-    /** 归还除 [keepModelId] 外的缓存（onTrimMemory 调用），保留当前正在使用的引擎。 */
+    /** 归还除 [keepModelId] 外的缓存（onTrimMemory 调用），保留当前正在使用的引擎；返回归还的引擎数量。 */
     @Synchronized
-    fun releaseExcept(keepModelId: String, releaser: ((V) -> Unit)? = onEvict) {
+    fun releaseExcept(keepModelId: String, releaser: ((V) -> Unit)? = onEvict): Int {
         val toRemove = entries.keys.filter { it != keepModelId }
         toRemove.forEach { id ->
             val e = entries.remove(id)
             e?.value?.let { (releaser ?: onEvict)?.invoke(it) }
         }
+        return toRemove.size
     }
 
     /** 当前缓存内已就绪的模型 id，用于预热判断。 */

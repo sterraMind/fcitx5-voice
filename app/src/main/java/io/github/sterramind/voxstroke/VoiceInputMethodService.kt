@@ -329,7 +329,13 @@ class VoiceInputMethodService : InputMethodService() {
         super.onTrimMemory(level)
         if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
             val keepModelId = loadedAsrSettings?.modelId ?: ""
-            asrExecutor.execute { engineCache.releaseExcept(keepModelId) }
+            // This is the only path that drops cached engines without going through the
+            // residency scheduler, so it has to leave a trace in the debug log.
+            Log.i(TAG, "TRIM_MEMORY level=$level keepModelId=$keepModelId")
+            asrExecutor.execute {
+                val released = engineCache.releaseExcept(keepModelId)
+                Log.i(TAG, "TRIM_RELEASE releasedEngines=$released")
+            }
         }
     }
 

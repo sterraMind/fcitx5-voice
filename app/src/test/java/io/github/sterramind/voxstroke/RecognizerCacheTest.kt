@@ -73,11 +73,13 @@ class RecognizerCacheTest {
         val b = cache.get("b")
         cache.markReady(b, FakeEngine("b"), 1)
 
-        cache.releaseExcept("a")
+        val releasedCount = cache.releaseExcept("a")
 
+        assertEquals(1, releasedCount)
         assertEquals(listOf("b"), released)
         assertEquals(listOf("a"), cache.readyModelIds())
         assertNotNull(cache.get("a").value)
+        assertEquals(0, cache.releaseExcept("a"))
     }
 
     @Test

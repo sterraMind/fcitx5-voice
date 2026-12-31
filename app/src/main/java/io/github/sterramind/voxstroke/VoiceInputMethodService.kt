@@ -9,6 +9,7 @@ import android.content.Intent
 import android.content.res.ColorStateList
 import android.content.pm.PackageManager
 import android.inputmethodservice.InputMethodService
+import android.os.Debug
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -68,6 +69,11 @@ class VoiceInputMethodService : InputMethodService() {
      * 淘汰/清空时由 [RecognizerCache] 回调 [SherpaAsrEngine.release] 归还内存。
      * 与本地 ASR 服务共享同一实例（见 [AsrEngineHost]），两侧不会各自加载一份模型。
      */
+    /**
+     * 已初始化识别引擎的 LRU 缓存（上限 2 个）：切回用过的模型时直接复用，不必重新加载 ONNX。
+     * 淘汰/清空时由 [RecognizerCache] 回调 [SherpaAsrEngine.release] 归还内存。
+     * 与本地 ASR 服务共享同一实例（见 [AsrEngineHost]），两侧不会各自加载一份模型。
+     */
     private val engineCache: RecognizerCache<SherpaAsrEngine> get() = AsrEngineHost.cache
 
     /** 空闲释放引擎时清掉本服务持有的引擎引用。 */
@@ -85,9 +91,12 @@ class VoiceInputMethodService : InputMethodService() {
         }
     }
 
-    private val residencyPrefsListener =
+    private val settingsPrefsListener =
         android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            if (key == AppSettings.KEY_MODEL_RESIDENCY) onResidencySettingChanged()
+            when (key) {
+                AppSettings.KEY_MODEL_RESIDENCY -> onResidencySettingChanged()
+                in AppSettings.ASR_PREF_KEYS -> prewarmAsr("settings_changed")
+            }
         }
 
     private val longPressRunnable = Runnable {
@@ -159,6 +168,9 @@ class VoiceInputMethodService : InputMethodService() {
 
     @Volatile
     private var debugRecorder: DebugRecorder? = null
+    /** 最近一次缓存命中（模型切换）耗时毫秒；-1 表示未测量。录制开始时交给 DebugRecorder 写入 meta.json。 */
+    @Volatile
+    private var lastModelSwitchMs: Long = -1L
     @Volatile
     private var llmProvider: LLMProvider? = null
 
@@ -171,14 +183,15 @@ class VoiceInputMethodService : InputMethodService() {
         super.onCreate()
         androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(AppSettings(this).loadUiTheme().appCompatMode)
         window?.window?.configureDisplayCutout()
-        engineResidency = AsrEngineHost.residency(this, residencyScheduler)
+        engineResidency = AsrEngineHost.residency(this, residencyScheduler, releaseEngines = ::releaseLoadedEngines)
         AsrEngineHost.imeBusyProvider = { isRecognitionBusy() }
         AsrEngineHost.addReleaseListener(engineReleaseListener)
+        AsrEngineHost.evictListener = { onEngineEvicted() }
         applicationContext
             .getSharedPreferences(AppSettings.PREFERENCES_NAME, Context.MODE_PRIVATE)
-            .registerOnSharedPreferenceChangeListener(residencyPrefsListener)
+            .registerOnSharedPreferenceChangeListener(settingsPrefsListener)
         Log.i(TAG, "IME_CREATED")
-        initializeAsr()
+        initializeAsr(trigger = "process_start")
     }
 
     override fun onCreateInputView(): View = inflateInputView()
@@ -192,7 +205,7 @@ class VoiceInputMethodService : InputMethodService() {
         reloadAsrIfSettingsChanged()
         // 空闲到期释放过引擎后，面板重新打开时立即重新加载，而不是等到用户点麦克风。
         if (asrEngine == null && !asrInitializing) {
-            initializeAsr()
+            initializeAsr(trigger = "panel_open")
         }
         if (::statusView.isInitialized && recorder().state == AudioRecorderState.IDLE && !recordingSessionActive) {
             renderIdleState()
@@ -281,6 +294,40 @@ class VoiceInputMethodService : InputMethodService() {
         ) || recordingSessionActive
     }
 
+    private fun releaseLoadedEngines() {
+        executeAsr {
+            val released = engineCache.readyModelIds().size
+            // The plain releaser keeps the eviction callback out of this path, so the purge below
+            // runs once instead of once per engine plus once here.
+            engineCache.release(releaser = { it.release() })
+            asrEngine = null
+            // 缓存与本地 ASR 服务共享，释放后清掉服务持有的引擎引用。
+            AsrEngineHost.notifyReleaseListeners()
+            val nativeAllocKiB = Debug.getNativeHeapAllocatedSize() / 1024
+            val pssKiB = Debug.getPss()
+            val (purgeMode, purgeMs) = purgeNativeHeap()
+            Log.i(
+                TAG,
+                "RESIDENCY_RELEASE releasedEngines=$released nativeAllocKiB=$nativeAllocKiB pssKiB=$pssKiB " +
+                    "purgeMode=$purgeMode purgeMs=$purgeMs " +
+                    "nativeAllocAfterPurgeKiB=${Debug.getNativeHeapAllocatedSize() / 1024} " +
+                    "pssAfterPurgeKiB=${Debug.getPss()}",
+            )
+        }
+    }
+
+    /** 归还系统本地分配器保留的空闲页面；只在 asrExecutor 线程调用。返回（归还方式，耗时毫秒）。 */
+    private fun purgeNativeHeap(): Pair<Int, Long> {
+        val startedAtNanos = System.nanoTime()
+        val mode = NativeHeapRelease.release()
+        return mode to (System.nanoTime() - startedAtNanos) / 1_000_000
+    }
+
+    /** LRU 淘汰一个引擎后的内存回收；只由缓存淘汰路径触发，销毁路径用显式 releaser 避开它。 */
+    private fun onEngineEvicted() {
+        val (purgeMode, purgeMs) = purgeNativeHeap()
+        Log.i(TAG, "ENGINE_EVICTED purgeMode=$purgeMode purgeMs=$purgeMs")
+    }
     private fun onResidencySettingChanged() {
         // 档位变化：常驻档会取消排程，其余档位按新空闲时长重排（面板使用中则不排程）。
         engineResidency.scheduleIdleRelease()
@@ -290,8 +337,9 @@ class VoiceInputMethodService : InputMethodService() {
         destroyed = true
         applicationContext
             .getSharedPreferences(AppSettings.PREFERENCES_NAME, Context.MODE_PRIVATE)
-            .unregisterOnSharedPreferenceChangeListener(residencyPrefsListener)
+            .unregisterOnSharedPreferenceChangeListener(settingsPrefsListener)
         AsrEngineHost.removeReleaseListener(engineReleaseListener)
+        AsrEngineHost.evictListener = null
         AsrEngineHost.imeBusyProvider = null
         // 本地 ASR 服务还在跑时引擎缓存归它管：这里只清掉自己的引用，不释放共享引擎。
         val serverRunning = AsrServerService.isRunning
@@ -302,8 +350,9 @@ class VoiceInputMethodService : InputMethodService() {
         debugRecorder = null
         recorder().release()
         asrExecutor.execute {
+            // The process is going away: release the engines without the eviction callback's purge.
             if (!serverRunning) {
-                engineCache.release()
+                engineCache.release(releaser = { it.release() })
             }
             asrEngine = null
         }
@@ -317,7 +366,22 @@ class VoiceInputMethodService : InputMethodService() {
         super.onTrimMemory(level)
         if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
             val keepModelId = loadedAsrSettings?.modelId ?: ""
-            asrExecutor.execute { engineCache.releaseExcept(keepModelId) }
+            // This is the only path that drops cached engines without going through the
+            // residency scheduler, so it has to leave a trace in the debug log.
+            Log.i(TAG, "TRIM_MEMORY level=$level keepModelId=$keepModelId")
+            asrExecutor.execute {
+                val released = engineCache.releaseExcept(keepModelId, releaser = { it.release() })
+                val nativeAllocKiB = Debug.getNativeHeapAllocatedSize() / 1024
+                val pssKiB = Debug.getPss()
+                val (purgeMode, purgeMs) = if (released > 0) purgeNativeHeap() else 0 to 0L
+                Log.i(
+                    TAG,
+                    "TRIM_RELEASE releasedEngines=$released nativeAllocKiB=$nativeAllocKiB pssKiB=$pssKiB " +
+                        "purgeMode=$purgeMode purgeMs=$purgeMs " +
+                        "nativeAllocAfterPurgeKiB=${Debug.getNativeHeapAllocatedSize() / 1024} " +
+                        "pssAfterPurgeKiB=${Debug.getPss()}",
+                )
+            }
         }
     }
 
@@ -337,7 +401,7 @@ class VoiceInputMethodService : InputMethodService() {
 
     private fun beginRecording(): Boolean {
         if (!asrReady) {
-            if (!asrInitializing) initializeAsr()
+            if (!asrInitializing) initializeAsr(trigger = "panel_open")
             return false
         }
         if (!hasMicrophonePermission()) {
@@ -461,6 +525,11 @@ class VoiceInputMethodService : InputMethodService() {
         recordingStartedAtMs = System.currentTimeMillis()
         val settings = loadedAsrSettings ?: AppSettings(this).load()
         debugRecorder = if (settings.debugModeEnabled) DebugRecorder(applicationContext, settings) else null
+        // 面板打开时的缓存命中发生在录制开始之前，把最近一次切换耗时带入本会话的调试记录。
+        if (lastModelSwitchMs >= 0) {
+            debugRecorder?.recordModelSwitchLatency(lastModelSwitchMs)
+            lastModelSwitchMs = -1L
+        }
         val llm = AppSettings(this).loadLlmSettings()
         llmProvider = if (llm.enabled && llm.baseUrl.isNotBlank() && llm.model.isNotBlank()) {
             OpenAiCompatibleLLMProvider(llm.baseUrl, llm.apiKey, llm.model)
@@ -512,6 +581,8 @@ class VoiceInputMethodService : InputMethodService() {
                             renderIdleState()
                         }
                     }
+                    // 识别会话结束：异步预热当前设置对应的模型，保证下一次会话立即可用。
+                    prewarmAsr("session_end")
                 } else {
                     renderIdleState()
                 }
@@ -611,10 +682,17 @@ class VoiceInputMethodService : InputMethodService() {
     private fun reloadAsrIfSettingsChanged() {
         val settings = AppSettings(this).load()
         reloadRecorderIfAudioSettingsChanged(settings)
-        if (settings != loadedAsrSettings) initializeAsr(settings)
+        if (settings != loadedAsrSettings) initializeAsr(settings, trigger = "panel_open")
     }
 
-    private fun initializeAsr(settings: AsrSettings = AppSettings(this).load()) {
+    /**
+     * 会话入口的识别器装载：命中缓存直接激活，否则后台构建（面板显示初始化状态）。
+     * [trigger] 仅用于日志，便于从 logcat 验证预热时序。
+     */
+    private fun initializeAsr(
+        settings: AsrSettings = AppSettings(this).load(),
+        trigger: String = "init",
+    ) {
         val generation = ++asrInitializationGeneration
         loadedAsrSettings = settings
         asrInitializing = true
@@ -622,56 +700,12 @@ class VoiceInputMethodService : InputMethodService() {
         asrInitError = null
         if (::statusView.isInitialized) renderIdleState()
         asrExecutor.execute {
-            var cacheEntry: RecognizerCache.Entry<SherpaAsrEngine>? = null
             try {
-                val modelManager = ModelManager(this)
-                val resolvedModel = modelManager.resolve(settings.modelId)
-                val entry = engineCache.get(settings.modelId)
-                cacheEntry = entry
-                val cached = entry.value
-                val engine: SherpaAsrEngine
-                if (entry.state == RecognizerCache.State.READY && cached != null && entry.meta == settings) {
-                    // 复用已初始化的引擎：模型切换/再次输入时跳过 ONNX 加载。
-                    engine = cached
-                    Log.i(TAG, "MODEL_INIT_REUSED modelId=${settings.modelId} loadMs=${entry.loadElapsedNanos / 1_000_000}")
-                } else {
-                    val startedNanos = System.nanoTime()
-                    val mode = settings.effectivePunctuationMode
-                    val punctuation = if (mode == PunctuationMode.AUTO || mode == PunctuationMode.SMART) {
-                        runCatching {
-                            val punctuationModel = modelManager.punctuationModel()
-                            PunctuationProcessor(
-                                punctuationModel.files.getValue("model"),
-                                punctuationModel.assetRoot?.let { assets },
-                            )
-                        }.onFailure { Log.w(TAG, "PUNCTUATION_UNAVAILABLE", it) }.getOrNull()
-                    } else {
-                        null
-                    }
-                    val built = SherpaAsrEngine(
-                        resolvedModel,
-                        settings,
-                        punctuation,
-                        this@VoiceInputMethodService.applicationInfo.nativeLibraryDir,
-                        assets,
-                    )
-                    built.init()
-                    if (destroyed || generation != asrInitializationGeneration) {
-                        built.release()
-                        if (entry.value == null) engineCache.markMissing(entry, "initialization_cancelled")
-                        return@execute
-                    }
-                    entry.meta = settings
-                    engineCache.markReady(entry, built, System.nanoTime() - startedNanos)
-                    engine = built
-                    Log.i(TAG, "MODEL_INIT_LOADED modelId=${settings.modelId} loadMs=${(System.nanoTime() - startedNanos) / 1_000_000}")
-                }
-                val previousEngine = asrEngine
+                val engine = ensureCachedEngine(settings, trigger) {
+                    destroyed || generation != asrInitializationGeneration
+                } ?: return@execute
                 asrEngine = engine
                 // 旧引擎保留在 LRU 缓存中（被淘汰时由 onEvict 释放），这里不再直接 release。
-                if (previousEngine !== null && previousEngine !== engine && cacheEntry?.value == null) {
-                    previousEngine.release()
-                }
                 postToMain {
                     if (generation != asrInitializationGeneration) return@postToMain
                     asrInitializing = false
@@ -679,9 +713,6 @@ class VoiceInputMethodService : InputMethodService() {
                     renderIdleState()
                 }
             } catch (error: Throwable) {
-                cacheEntry?.let {
-                    if (it.value == null) engineCache.markMissing(it, error.message ?: error.javaClass.simpleName)
-                }
                 Log.e(TAG, "MODEL_INIT_FAILED", error)
                 postToMain {
                     if (generation != asrInitializationGeneration) return@postToMain
@@ -691,6 +722,99 @@ class VoiceInputMethodService : InputMethodService() {
                     renderIdleState()
                 }
             }
+        }
+    }
+
+    /**
+     * 设置变更/会话结束后的后台预热：与 initializeAsr 共用同一执行器与缓存语义，
+     * 不触碰 asrInitializing/asrReady 等面板状态，也不改变活跃引擎引用。
+     * 已就绪或缓存值仍被活跃引擎持有（重建会释放它）时跳过；构建失败只记日志。
+     */
+    private fun prewarmAsr(trigger: String, settings: AsrSettings = AppSettings(this).load()) {
+        executeAsr {
+            try {
+                val entry = engineCache.get(settings.modelId)
+                when (val decision = decidePrewarm(entry, settings, asrEngine)) {
+                    is PrewarmDecision.Skip ->
+                        Log.i(TAG, "WARM_SKIP modelId=${settings.modelId} trigger=$trigger reason=${decision.reason}")
+
+                    PrewarmDecision.Build -> ensureCachedEngine(settings, trigger) { destroyed }
+                }
+            } catch (error: Throwable) {
+                Log.w(
+                    TAG,
+                    "WARM_FAILED modelId=${settings.modelId} trigger=$trigger " +
+                        "error=${error.message ?: error.javaClass.simpleName}",
+                )
+            }
+        }
+    }
+
+    /**
+     * 复用或构建 [settings] 对应模型的识别器并落缓存状态；必须在 asrExecutor 上调用。
+     * 命中（READY 且 meta 与设置一致）直接返回缓存值并记 MODEL_INIT_REUSED；
+     * 否则记 WARM_START → WARM_READY。构建被 [isCancelled] 取消时释放新引擎、
+     * 缓存项无值时标 MISSING 并返回 null；构建失败时同样标 MISSING 并抛出。
+     */
+    private fun ensureCachedEngine(
+        settings: AsrSettings,
+        trigger: String,
+        isCancelled: () -> Boolean,
+    ): SherpaAsrEngine? {
+        val acquireStartedNanos = System.nanoTime()
+        val entry = engineCache.get(settings.modelId)
+        val cached = entry.value
+        if (entry.state == RecognizerCache.State.READY && cached != null && entry.meta == settings) {
+            // 复用已初始化的引擎：模型切换/再次输入时跳过 ONNX 加载。
+            // reuseMs 是本次缓存命中的实际耗时；firstLoadMs 是该条目首次加载（构建）的耗时。
+            val reuseMs = (System.nanoTime() - acquireStartedNanos) / 1_000_000
+            Log.i(
+                TAG,
+                "MODEL_INIT_REUSED modelId=${settings.modelId} reuseMs=$reuseMs " +
+                    "firstLoadMs=${entry.loadElapsedNanos / 1_000_000}",
+            )
+            lastModelSwitchMs = reuseMs
+            debugRecorder?.recordModelSwitchLatency(reuseMs)
+            return cached
+        }
+        val startedNanos = System.nanoTime()
+        Log.i(TAG, "WARM_START modelId=${settings.modelId} trigger=$trigger")
+        return try {
+            val modelManager = ModelManager(this)
+            val resolvedModel = modelManager.resolve(settings.modelId)
+            val mode = settings.effectivePunctuationMode
+            val punctuation = if (mode == PunctuationMode.AUTO || mode == PunctuationMode.SMART) {
+                runCatching {
+                    val punctuationModel = modelManager.punctuationModel()
+                    PunctuationProcessor(
+                        punctuationModel.files.getValue("model"),
+                        punctuationModel.assetRoot?.let { assets },
+                    )
+                }.onFailure { Log.w(TAG, "PUNCTUATION_UNAVAILABLE", it) }.getOrNull()
+            } else {
+                null
+            }
+            val built = SherpaAsrEngine(
+                resolvedModel,
+                settings,
+                punctuation,
+                this@VoiceInputMethodService.applicationInfo.nativeLibraryDir,
+                assets,
+            )
+            built.init()
+            if (isCancelled()) {
+                built.release()
+                if (entry.value == null) engineCache.markMissing(entry, "initialization_cancelled")
+                Log.i(TAG, "WARM_CANCELLED modelId=${settings.modelId} trigger=$trigger")
+                return null
+            }
+            entry.meta = settings
+            engineCache.markReady(entry, built, System.nanoTime() - startedNanos)
+            Log.i(TAG, "WARM_READY modelId=${settings.modelId} loadMs=${(System.nanoTime() - startedNanos) / 1_000_000}")
+            built
+        } catch (error: Throwable) {
+            if (entry.value == null) engineCache.markMissing(entry, error.message ?: error.javaClass.simpleName)
+            throw error
         }
     }
 

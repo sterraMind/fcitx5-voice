@@ -20,6 +20,7 @@ internal data class DebugRecordingSummary(
     val provider: String,
     val recognitionText: String,
     val rawText: String,
+    val modelSwitchMs: Long? = null,
 )
 
 /**
@@ -38,6 +39,7 @@ internal class DebugRecorder(
     private val finalSegments = ArrayList<String>()
     private var audioCount = 0
     private var finished = false
+    private var modelSwitchMs: Long? = null
 
     private val enabled: Boolean get() = settings.debugModeEnabled
 
@@ -57,6 +59,13 @@ internal class DebugRecorder(
         if (finalText.isNotBlank()) finalSegments.add(finalText)
     }
 
+    /** 记录一次缓存命中（模型切换）的实际耗时；未启用或已结束的记录静默忽略。 */
+    @Synchronized
+    fun recordModelSwitchLatency(switchMs: Long) {
+        if (!enabled || finished) return
+        modelSwitchMs = switchMs
+    }
+
     @Synchronized
     fun finish(durationMs: Long): File? {
         if (!enabled || finished) return null
@@ -71,20 +80,18 @@ internal class DebugRecorder(
             }
             val rawText = rawSegments.joinToString(" ")
             val finalText = finalSegments.joinToString("")
-            val meta = buildString {
-                appendLine("{")
-                appendLine("  \"id\": \"$sessionId\",")
-                appendLine("  \"createdAtMs\": ${sessionStartMillis(sessionId)},")
-                appendLine("  \"durationMs\": $durationMs,")
-                appendLine("  \"modelId\": ${jsonString(settings.modelId)},")
-                appendLine("  \"languageCode\": ${jsonString(settings.language.code)},")
-                appendLine("  \"provider\": ${jsonString(settings.provider)},")
-                appendLine("  \"sampleRate\": $SAMPLE_RATE,")
-                appendLine("  \"audioSaved\": ${settings.debugSaveAudio},")
-                appendLine("  \"rawText\": ${jsonString(rawText)},")
-                appendLine("  \"recognitionText\": ${jsonString(finalText)}")
-                append("}")
-            }
+            val summary = DebugRecordingSummary(
+                id = sessionId,
+                createdAtMs = sessionStartMillis(sessionId),
+                durationMs = durationMs,
+                modelId = settings.modelId,
+                languageCode = settings.language.code,
+                provider = settings.provider,
+                recognitionText = finalText,
+                rawText = rawText,
+                modelSwitchMs = modelSwitchMs,
+            )
+            val meta = buildMetaJson(summary, SAMPLE_RATE, settings.debugSaveAudio)
             File(dir, "meta.json").writeText(meta, Charsets.UTF_8)
             File(dir, "transcript.txt").writeText(
                 "raw: $rawText\nfinal: $finalText\n",
@@ -166,6 +173,28 @@ internal class DebugRecorder(
             append('"')
         }
 
+        /** 组装 meta.json 文本；纯函数，单测可用它验证 modelSwitchMs 的写入与回读。 */
+        fun buildMetaJson(summary: DebugRecordingSummary, sampleRate: Int, audioSaved: Boolean): String =
+            buildString {
+                appendLine("{")
+                appendLine("  \"id\": \"${summary.id}\",")
+                appendLine("  \"createdAtMs\": ${summary.createdAtMs},")
+                appendLine("  \"durationMs\": ${summary.durationMs},")
+                summary.modelSwitchMs?.let { appendLine("  \"modelSwitchMs\": $it,") }
+                appendLine("  \"modelId\": ${jsonString(summary.modelId)},")
+                appendLine("  \"languageCode\": ${jsonString(summary.languageCode)},")
+                appendLine("  \"provider\": ${jsonString(summary.provider)},")
+                appendLine("  \"sampleRate\": $sampleRate,")
+                appendLine("  \"audioSaved\": $audioSaved,")
+                appendLine("  \"rawText\": ${jsonString(summary.rawText)},")
+                appendLine("  \"recognitionText\": ${jsonString(summary.recognitionText)}")
+                append("}")
+            }
+
+        /** 从 meta.json 文本回读 modelSwitchMs；未记录时返回 null。 */
+        fun parseModelSwitchMs(metaText: String): Long? =
+            Regex("\"modelSwitchMs\"\\s*:\\s*(\\d+)").find(metaText)?.groupValues?.get(1)?.toLongOrNull()
+
         fun listSessions(context: Context): List<DebugRecordingSummary> {
             val base = rootDir(context.applicationContext ?: context)
             if (!base.isDirectory) return emptyList()
@@ -186,6 +215,7 @@ internal class DebugRecorder(
                     provider = field("provider").orEmpty(),
                     recognitionText = field("recognitionText").orEmpty(),
                     rawText = field("rawText").orEmpty(),
+                    modelSwitchMs = parseModelSwitchMs(text),
                 )
             }.sortedByDescending { it.createdAtMs }
             return sessions

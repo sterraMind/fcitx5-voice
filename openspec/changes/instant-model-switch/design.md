@@ -13,7 +13,7 @@
 
 ## 100ms 度量
 
-- 在 `acquire` 命中分支记录 `System.nanoTime()` 差值，写入调试记录（`DebugRecorder` 增加 `model_switch_ms` 字段）。
+- 在 `acquire` 命中分支记录 `System.nanoTime()` 差值，写入调试记录（`DebugRecorder` 增加 `modelSwitchMs` 字段，`meta.json` 中同为 `modelSwitchMs`；命中发生在面板打开阶段，所以数值在下一次录制开始时写入 `meta.json`）。
 - 验收：测试机 B 与测试机 A 各 10 次切换，P95 ≤ 100ms。
 
 ## 内存不足

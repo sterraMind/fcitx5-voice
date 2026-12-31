@@ -394,5 +394,30 @@ internal class AppSettings(context: Context) {
         const val KEY_ASR_SERVER_ENABLED = "asr_server_enabled"
         const val KEY_ASR_SERVER_PORT = "asr_server_port"
         const val KEY_ASR_SERVER_TOKEN = "asr_server_token"
+
+        /**
+         * 影响识别器构建的偏好键（load() 读取的全部键）。
+         * 输入法服务监听这些键的变更并触发后台预热；新增识别相关键时必须同步维护本集合。
+         */
+        val ASR_PREF_KEYS: Set<String> = setOf(
+            KEY_LANGUAGE,
+            KEY_USE_ITN,
+            KEY_VAD_THRESHOLD,
+            KEY_VAD_MIN_SILENCE_SECONDS,
+            KEY_MODEL_ID,
+            KEY_USE_PUNCTUATION,
+            KEY_USE_AUTO_CORRECTION,
+            KEY_CORRECTION_RULES,
+            KEY_MEMORY_LEXICON,
+            KEY_PUNCTUATION_MODE,
+            KEY_SENTENCE_END_PERIOD,
+            KEY_CAPITALIZATION,
+            KEY_PROVIDER,
+            KEY_NUM_THREADS,
+            KEY_AUDIO_SOURCE,
+            KEY_ECHO_CANCELLATION,
+            KEY_DEBUG_MODE,
+            KEY_DEBUG_SAVE_AUDIO,
+        )
     }
 }

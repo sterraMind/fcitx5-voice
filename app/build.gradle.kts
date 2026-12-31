@@ -25,6 +25,14 @@ if (keystorePropertiesFile.exists()) {
 android {
     namespace = "io.github.sterramind.voxstroke"
     compileSdk = 36
+    ndkVersion = "28.1.13356709"
+
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
+    }
 
     buildFeatures {
         buildConfig = true

@@ -39,6 +39,11 @@ jobs:
           validate-wrappers: true
           cache-provider: basic
 
+      - name: Install NDK and CMake
+        run: |
+          set +o pipefail
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;28.1.13356709" "cmake;3.22.1"
+
       - name: Prepare pinned local ASR inputs
         run: sh ./scripts/prepare-local-asr.sh
 

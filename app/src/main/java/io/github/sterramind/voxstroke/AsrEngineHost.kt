@@ -17,11 +17,18 @@ internal object AsrEngineHost {
     const val OWNER_IME = "ime"
     const val OWNER_SERVER = "server"
 
+    /** 单个引擎被淘汰（LRU 换出）后的通知；输入法用它归还空闲页面。销毁时置空。 */
+    @Volatile
+    var evictListener: (() -> Unit)? = null
+
     /** 已初始化引擎的 LRU 缓存（上限 2 个），淘汰时回调 [SherpaAsrEngine.release] 归还内存。 */
     val cache: RecognizerCache<SherpaAsrEngine> = RecognizerCache(
         capacity = 2,
         loader = { error("engines are built explicitly by their owner") },
-        onEvict = { it.release() },
+        onEvict = { engine ->
+            engine.release()
+            evictListener?.invoke()
+        },
     )
 
     /** 输入法忙碌判定；输入法服务存活期间由它安装，销毁时置空。 */
@@ -44,24 +51,36 @@ internal object AsrEngineHost {
         releaseListeners -= listener
     }
 
-    /** 释放缓存中的全部引擎并通知使用方清理引用；由 [EngineResidency] 的空闲排程调用。 */
-    fun releaseAll() {
-        cache.release()
+    /** 通知各使用方清掉自己持有的引擎引用（共享缓存被释放或清空后调用）。 */
+    fun notifyReleaseListeners() {
         releaseListeners.forEach { it() }
     }
 
+    /** 释放缓存中的全部引擎并通知使用方清理引用；由 [EngineResidency] 的空闲排程调用。 */
+    fun releaseAll() {
+        cache.release()
+        notifyReleaseListeners()
+    }
+
     /**
-     * 安装（或复用）进程级驻留协调器。先安装的一方提供调度器与忙碌判定，
+     * 安装（或复用）进程级驻留协调器。先安装的一方提供调度器、忙碌判定与释放回调，
      * 后启动的一方拿到同一个实例，从而共享 owner 集合与空闲排程。
+     *
+     * @param releaseEngines 空闲到期时释放引擎的回调；输入法传入自己的释放路径（含日志与归还），
+     * 服务端保持默认的 [releaseAll]。
      */
-    fun residency(context: Context, scheduler: ResidencyScheduler): EngineResidency =
+    fun residency(
+        context: Context,
+        scheduler: ResidencyScheduler,
+        releaseEngines: () -> Unit = ::releaseAll,
+    ): EngineResidency =
         EngineResidency.shared {
             val appContext = context.applicationContext ?: context
             EngineResidency(
                 scheduler = scheduler,
                 loadResidency = { AppSettings(appContext).loadModelResidency() },
                 isBusy = ::isBusy,
-                releaseEngines = ::releaseAll,
+                releaseEngines = releaseEngines,
             )
         }
 }

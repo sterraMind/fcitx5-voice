@@ -304,7 +304,9 @@ class VoiceInputMethodService : InputMethodService() {
     private fun releaseLoadedEngines() {
         executeAsr {
             val released = engineCache.readyModelIds().size
-            engineCache.release()
+            // The plain releaser keeps the eviction callback out of this path, so the purge below
+            // runs once instead of once per engine plus once here.
+            engineCache.release(releaser = { it.release() })
             asrEngine = null
             val nativeAllocKiB = Debug.getNativeHeapAllocatedSize() / 1024
             val pssKiB = Debug.getPss()
@@ -341,7 +343,8 @@ class VoiceInputMethodService : InputMethodService() {
         debugRecorder = null
         recorder().release()
         asrExecutor.execute {
-            engineCache.release()
+            // The process is going away: release the engines without the eviction callback's purge.
+            engineCache.release(releaser = { it.release() })
             asrEngine = null
         }
         asrExecutor.shutdown()
@@ -358,7 +361,7 @@ class VoiceInputMethodService : InputMethodService() {
             // residency scheduler, so it has to leave a trace in the debug log.
             Log.i(TAG, "TRIM_MEMORY level=$level keepModelId=$keepModelId")
             asrExecutor.execute {
-                val released = engineCache.releaseExcept(keepModelId)
+                val released = engineCache.releaseExcept(keepModelId, releaser = { it.release() })
                 val nativeAllocKiB = Debug.getNativeHeapAllocatedSize() / 1024
                 val pssKiB = Debug.getPss()
                 val (purgeMode, purgeMs) = if (released > 0) purgeNativeHeap() else 0 to 0L

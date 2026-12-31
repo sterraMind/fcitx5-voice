@@ -621,6 +621,110 @@
                     android:imeOptions="actionDone"
                     android:inputType="text" />
             </LinearLayout>
+
+            <LinearLayout style="@style/SettingsCard">
+
+                <TextView
+                    style="@style/SettingsSectionTitle.First"
+                    android:text="@string/asr_server_section" />
+
+                <TextView
+                    style="@style/SettingsItemDescription"
+                    android:text="@string/asr_server_enabled_description" />
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/asr_server_enabled"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:minHeight="48dp"
+                    android:text="@string/asr_server_enabled"
+                    android:textColor="@color/voice_text_primary"
+                    android:textSize="16sp" />
+
+                <TextView
+                    style="@style/SettingsItemTitle"
+                    android:layout_marginTop="20dp"
+                    android:text="@string/asr_server_port" />
+
+                <EditText
+                    android:id="@+id/asr_server_port"
+                    style="@style/SettingsTextInput"
+                    android:hint="@string/asr_server_port"
+                    android:importantForAutofill="no"
+                    android:inputType="number"
+                    android:maxLength="5" />
+
+                <TextView
+                    style="@style/SettingsItemTitle"
+                    android:layout_marginTop="20dp"
+                    android:text="@string/asr_server_listen" />
+
+                <TextView
+                    android:id="@+id/asr_server_listen_value"
+                    style="@style/SettingsItemDescription"
+                    android:textIsSelectable="true"
+                    android:textSize="14sp" />
+
+                <TextView
+                    style="@style/SettingsItemTitle"
+                    android:layout_marginTop="20dp"
+                    android:text="@string/asr_server_token" />
+
+                <TextView
+                    android:id="@+id/asr_server_token_value"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:background="@drawable/settings_field_background"
+                    android:gravity="center_vertical"
+                    android:minHeight="52dp"
+                    android:paddingStart="12dp"
+                    android:paddingTop="14dp"
+                    android:paddingEnd="12dp"
+                    android:paddingBottom="14dp"
+                    android:textColor="@color/voice_text_primary"
+                    android:textIsSelectable="true"
+                    android:textSize="13sp" />
+
+                <Button
+                    android:id="@+id/asr_server_token_copy"
+                    style="@style/SettingsSecondaryButton"
+                    android:text="@string/asr_server_token_copy" />
+
+                <Button
+                    android:id="@+id/asr_server_token_regenerate"
+                    style="@style/SettingsSecondaryButton"
+                    android:text="@string/asr_server_token_regenerate" />
+
+                <TextView
+                    style="@style/SettingsItemTitle"
+                    android:layout_marginTop="20dp"
+                    android:text="@string/asr_server_notification_permission" />
+
+                <TextView
+                    android:id="@+id/asr_server_notification_status"
+                    style="@style/SettingsItemDescription" />
+
+                <Button
+                    android:id="@+id/asr_server_request_notification"
+                    style="@style/SettingsSecondaryButton"
+                    android:text="@string/asr_server_request_notification_permission" />
+
+                <TextView
+                    style="@style/SettingsItemTitle"
+                    android:layout_marginTop="20dp"
+                    android:text="@string/asr_server_battery_title" />
+
+                <TextView
+                    style="@style/SettingsItemDescription"
+                    android:text="@string/asr_server_battery_hint" />
+
+                <Button
+                    android:id="@+id/asr_server_battery_settings"
+                    style="@style/SettingsSecondaryButton"
+                    android:text="@string/asr_server_battery_settings" />
+            </LinearLayout>
         </LinearLayout>
     </ScrollView>
 

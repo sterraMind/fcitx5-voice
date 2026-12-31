@@ -1,11 +1,16 @@
 package io.github.sterramind.voxstroke
 
 import android.Manifest
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import android.provider.Settings
 import android.util.Log
 import android.view.Gravity
@@ -55,6 +60,12 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var modelResidencySpinner: Spinner
     private lateinit var debugModeSwitch: MaterialSwitch
     private lateinit var debugSaveAudioSwitch: MaterialSwitch
+    private lateinit var asrServerSwitch: MaterialSwitch
+    private lateinit var asrServerPort: EditText
+    private lateinit var asrServerTokenValue: TextView
+    private lateinit var asrServerListenValue: TextView
+    private lateinit var asrServerNotificationStatus: TextView
+    private lateinit var asrServerRequestNotification: Button
     private lateinit var imeStatus: TextView
     private lateinit var permissionStatus: TextView
     private lateinit var permissionAction: Button
@@ -70,6 +81,9 @@ class SettingsActivity : AppCompatActivity() {
     private val microphonePermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { renderPermissionState() }
+    private val notificationPermission = registerForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { renderAsrServerNotificationPermission() }
     private val exportSettingsLauncher = registerForActivityResult(
         ActivityResultContracts.CreateDocument("application/json"),
     ) { uri ->
@@ -151,6 +165,7 @@ class SettingsActivity : AppCompatActivity() {
         bindTabs()
         showSettings(settingsStore.load())
         showLlmSettings(settingsStore.loadLlmSettings())
+        bindAsrServerControls()
         refreshModels()
         findViewById<Button>(R.id.reset_defaults).setOnClickListener {
             showSettings(AsrSettings.DEFAULT)
@@ -190,6 +205,8 @@ class SettingsActivity : AppCompatActivity() {
         super.onResume()
         renderImeState()
         renderPermissionState()
+        renderAsrServerNotificationPermission()
+        renderAsrServerListen()
         // Pick up models installed from the model market while this screen was paused.
         refreshModels()
     }
@@ -197,6 +214,7 @@ class SettingsActivity : AppCompatActivity() {
     override fun onPause() {
         settingsStore.save(readSettings())
         settingsStore.saveLlmSettings(readLlmSettings())
+        settingsStore.saveAsrServerSettings(readAsrServerSettings())
         super.onPause()
     }
 
@@ -219,6 +237,12 @@ class SettingsActivity : AppCompatActivity() {
         modelResidencySpinner = findViewById(R.id.model_residency)
         debugModeSwitch = findViewById(R.id.debug_mode)
         debugSaveAudioSwitch = findViewById(R.id.debug_save_audio)
+        asrServerSwitch = findViewById(R.id.asr_server_enabled)
+        asrServerPort = findViewById(R.id.asr_server_port)
+        asrServerTokenValue = findViewById(R.id.asr_server_token_value)
+        asrServerListenValue = findViewById(R.id.asr_server_listen_value)
+        asrServerNotificationStatus = findViewById(R.id.asr_server_notification_status)
+        asrServerRequestNotification = findViewById(R.id.asr_server_request_notification)
         imeStatus = findViewById(R.id.ime_status)
         permissionStatus = findViewById(R.id.permission_status)
         permissionAction = findViewById(R.id.grant_permission)
@@ -577,6 +601,152 @@ class SettingsActivity : AppCompatActivity() {
         model = findViewById<EditText>(R.id.llm_model).text.toString().trim(),
     )
 
+    // ===== 本地 ASR 服务（openspec phone-asr-http-server）=====
+
+    /** 监听地址与 token 在界面上是只读展示值，开关与端口可编辑。 */
+    private fun bindAsrServerControls() {
+        val settings = settingsStore.loadAsrServerSettings()
+        asrServerSwitch.isChecked = settings.enabled
+        asrServerPort.setText(settings.port.toString())
+        showAsrServerToken(settingsStore.loadOrCreateAsrServerToken())
+        renderAsrServerListen()
+        renderAsrServerNotificationPermission()
+
+        // 端口输入过程中只刷新地址提示；真正落盘与重启放在编辑完成或失焦时，
+        // 避免每敲一个字符就重启一次服务。
+        asrServerPort.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: android.text.Editable?) = renderAsrServerListen()
+        })
+        asrServerPort.setOnEditorActionListener { _, _, _ ->
+            applyAsrServerPortChange()
+            true
+        }
+        asrServerPort.setOnFocusChangeListener { _, hasFocus ->
+            if (!hasFocus) applyAsrServerPortChange()
+        }
+        findViewById<Button>(R.id.asr_server_token_copy).setOnClickListener { copyAsrServerToken() }
+        findViewById<Button>(R.id.asr_server_token_regenerate).setOnClickListener {
+            showAsrServerToken(settingsStore.regenerateAsrServerToken())
+            Toast.makeText(this, R.string.asr_server_token_regenerated, Toast.LENGTH_LONG).show()
+            if (AsrServerService.isRunning) AsrServerService.restart(this)
+        }
+        findViewById<Button>(R.id.asr_server_request_notification).setOnClickListener {
+            requestNotificationPermission()
+        }
+        findViewById<Button>(R.id.asr_server_battery_settings).setOnClickListener {
+            openBatterySettings()
+        }
+        asrServerSwitch.setOnCheckedChangeListener { _, checked ->
+            settingsStore.saveAsrServerSettings(
+                settingsStore.loadAsrServerSettings().copy(enabled = checked),
+            )
+            applyAsrServerState(checked, showToast = true)
+        }
+    }
+
+    private fun showAsrServerToken(token: String) {
+        asrServerTokenValue.text = token
+    }
+
+    private fun renderAsrServerListen() {
+        val port = asrServerPort.text.toString().toIntOrNull()
+            ?: settingsStore.loadAsrServerSettings().port
+        asrServerListenValue.text = getString(R.string.asr_server_listen_hint, AsrServerBind.displayHost(), port)
+    }
+
+    private fun renderAsrServerNotificationPermission() {
+        val granted = hasNotificationPermission()
+        asrServerNotificationStatus.setText(
+            if (granted) R.string.asr_server_notification_permission_granted
+            else R.string.asr_server_notification_permission_denied,
+        )
+        asrServerRequestNotification.isEnabled = !granted
+    }
+
+    private fun hasNotificationPermission(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return true
+        return checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+    }
+
+    private fun requestNotificationPermission() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+
+    private fun copyAsrServerToken() {
+        val token = asrServerTokenValue.text?.toString().orEmpty()
+        if (token.isEmpty()) return
+        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        clipboard.setPrimaryClip(ClipData.newPlainText("voxstroke_asr_token", token))
+        Toast.makeText(this, R.string.asr_server_token_copied, Toast.LENGTH_SHORT).show()
+    }
+
+    private fun openBatterySettings() {
+        val intent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+        runCatching { startActivity(intent) }.onFailure {
+            // 部分定制系统没有这个页面，退回应用详情。
+            runCatching {
+                startActivity(
+                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)),
+                )
+            }
+        }
+    }
+
+    /** 打开开关后启动服务，关闭时停止服务；改动端口时重启已在运行的服务。 */
+    private fun applyAsrServerState(enabled: Boolean, showToast: Boolean) {
+        val port = asrServerPort.text.toString().toIntOrNull()
+        if (enabled && (port == null || port < MIN_ASR_SERVER_PORT || port > MAX_ASR_SERVER_PORT)) {
+            asrServerSwitch.isChecked = false
+            Toast.makeText(this, R.string.asr_server_port_invalid, Toast.LENGTH_LONG).show()
+            return
+        }
+        val current = settingsStore.loadAsrServerSettings()
+        settingsStore.saveAsrServerSettings(
+            current.copy(enabled = enabled, port = port ?: current.port),
+        )
+        if (enabled) {
+            AsrServerService.start(this)
+            if (showToast) {
+                Toast.makeText(this, R.string.asr_server_restarting, Toast.LENGTH_SHORT).show()
+            }
+        } else {
+            AsrServerService.stop(this)
+        }
+        renderAsrServerListen()
+    }
+
+    /** 端口编辑完成：保存新端口，服务在跑就重启以绑定到新端口。 */
+    private fun applyAsrServerPortChange() {
+        val current = settingsStore.loadAsrServerSettings()
+        val typed = asrServerPort.text.toString().toIntOrNull()
+        if (typed == null || typed < MIN_ASR_SERVER_PORT || typed > MAX_ASR_SERVER_PORT) {
+            if (asrServerPort.text.toString().isNotEmpty()) {
+                Toast.makeText(this, R.string.asr_server_port_invalid, Toast.LENGTH_LONG).show()
+            }
+            asrServerPort.setText(current.port.toString())
+            return
+        }
+        if (typed == current.port) return
+        settingsStore.saveAsrServerSettings(current.copy(port = typed))
+        renderAsrServerListen()
+        if (AsrServerService.isRunning) {
+            AsrServerService.restart(this)
+            Toast.makeText(this, R.string.asr_server_restarting, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun readAsrServerSettings(): AsrServerSettings {
+        val current = settingsStore.loadAsrServerSettings()
+        val port = asrServerPort.text.toString().toIntOrNull() ?: current.port
+        return current.copy(
+            enabled = asrServerSwitch.isChecked,
+            port = port.coerceIn(MIN_ASR_SERVER_PORT, MAX_ASR_SERVER_PORT),
+        )
+    }
+
     private fun exportSettingsJson(): String = SettingsTransfer.exportToJson(
         asr = readSettings(),
         uiTheme = settingsStore.loadUiTheme(),
@@ -678,6 +848,9 @@ class SettingsActivity : AppCompatActivity() {
     companion object {
         const val EXTRA_REQUEST_MICROPHONE_PERMISSION = "request_microphone_permission"
         private const val TAG = "Voxstroke"
+        /** 1024 以下属于保留端口，普通应用绑定不上。 */
+        private const val MIN_ASR_SERVER_PORT = 1024
+        private const val MAX_ASR_SERVER_PORT = 65535
         private val PUNCTUATION_MODES = listOf(
             PunctuationMode.KEEP,
             PunctuationMode.SMART,

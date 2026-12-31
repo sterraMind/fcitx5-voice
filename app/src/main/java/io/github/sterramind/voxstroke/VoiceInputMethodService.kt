@@ -9,6 +9,7 @@ import android.content.Intent
 import android.content.res.ColorStateList
 import android.content.pm.PackageManager
 import android.inputmethodservice.InputMethodService
+import android.os.Debug
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -70,7 +71,15 @@ class VoiceInputMethodService : InputMethodService() {
     private val engineCache = RecognizerCache<SherpaAsrEngine>(
         capacity = 2,
         loader = { error("engines are built explicitly in initializeAsr") },
-        onEvict = { it.release() },
+        onEvict = { engine ->
+            engine.release()
+            // The destroy path reuses this callback; it must not spend time on a purge
+            // because the process is going away.
+            if (!destroyed) {
+                val (purgeMode, purgeMs) = purgeNativeHeap()
+                Log.i(TAG, "ENGINE_EVICTED purgeMode=$purgeMode purgeMs=$purgeMs")
+            }
+        },
     )
 
     private lateinit var engineResidency: EngineResidency
@@ -297,8 +306,24 @@ class VoiceInputMethodService : InputMethodService() {
             val released = engineCache.readyModelIds().size
             engineCache.release()
             asrEngine = null
-            Log.i(TAG, "RESIDENCY_RELEASE releasedEngines=$released")
+            val nativeAllocKiB = Debug.getNativeHeapAllocatedSize() / 1024
+            val pssKiB = Debug.getPss()
+            val (purgeMode, purgeMs) = purgeNativeHeap()
+            Log.i(
+                TAG,
+                "RESIDENCY_RELEASE releasedEngines=$released nativeAllocKiB=$nativeAllocKiB pssKiB=$pssKiB " +
+                    "purgeMode=$purgeMode purgeMs=$purgeMs " +
+                    "nativeAllocAfterPurgeKiB=${Debug.getNativeHeapAllocatedSize() / 1024} " +
+                    "pssAfterPurgeKiB=${Debug.getPss()}",
+            )
         }
+    }
+
+    /** 归还系统本地分配器保留的空闲页面；只在 asrExecutor 线程调用。返回（归还方式，耗时毫秒）。 */
+    private fun purgeNativeHeap(): Pair<Int, Long> {
+        val startedAtNanos = System.nanoTime()
+        val mode = NativeHeapRelease.release()
+        return mode to (System.nanoTime() - startedAtNanos) / 1_000_000
     }
 
     private fun onResidencySettingChanged() {
@@ -334,7 +359,16 @@ class VoiceInputMethodService : InputMethodService() {
             Log.i(TAG, "TRIM_MEMORY level=$level keepModelId=$keepModelId")
             asrExecutor.execute {
                 val released = engineCache.releaseExcept(keepModelId)
-                Log.i(TAG, "TRIM_RELEASE releasedEngines=$released")
+                val nativeAllocKiB = Debug.getNativeHeapAllocatedSize() / 1024
+                val pssKiB = Debug.getPss()
+                val (purgeMode, purgeMs) = if (released > 0) purgeNativeHeap() else 0 to 0L
+                Log.i(
+                    TAG,
+                    "TRIM_RELEASE releasedEngines=$released nativeAllocKiB=$nativeAllocKiB pssKiB=$pssKiB " +
+                        "purgeMode=$purgeMode purgeMs=$purgeMs " +
+                        "nativeAllocAfterPurgeKiB=${Debug.getNativeHeapAllocatedSize() / 1024} " +
+                        "pssAfterPurgeKiB=${Debug.getPss()}",
+                )
             }
         }
     }

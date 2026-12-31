@@ -52,10 +52,18 @@ class VoiceBehaviorTest {
     }
 
     @Test
-    fun fullRecordingFallbackRunsOnlyWhenVadProducedNoSegments() {
-        assertTrue(shouldDecodeFullRecording(vadSegmentCount = 0, bufferedSampleCount = 16_000))
-        assertFalse(shouldDecodeFullRecording(vadSegmentCount = 1, bufferedSampleCount = 16_000))
-        assertFalse(shouldDecodeFullRecording(vadSegmentCount = 0, bufferedSampleCount = 0))
+    fun fullRecordingFallbackNeedsSpeechFramesAndNoVadSegments() {
+        // Silence: VAD saw no speech frame, so the recording must not reach the model.
+        assertFalse(shouldDecodeFullRecording(vadSegmentCount = 0, bufferedSampleCount = 16_000, speechFrameCount = 0))
+        // A single frame above the threshold is a click, not speech.
+        assertFalse(shouldDecodeFullRecording(vadSegmentCount = 0, bufferedSampleCount = 16_000, speechFrameCount = 1))
+        // Two frames (64 ms) of speech evidence keep the short-word fallback.
+        assertTrue(shouldDecodeFullRecording(vadSegmentCount = 0, bufferedSampleCount = 16_000, speechFrameCount = 2))
+        assertTrue(shouldDecodeFullRecording(vadSegmentCount = 0, bufferedSampleCount = 16_000, speechFrameCount = 40))
+        // Segments were cut: never fall back to the whole recording.
+        assertFalse(shouldDecodeFullRecording(vadSegmentCount = 1, bufferedSampleCount = 16_000, speechFrameCount = 40))
+        // Nothing recorded.
+        assertFalse(shouldDecodeFullRecording(vadSegmentCount = 0, bufferedSampleCount = 0, speechFrameCount = 0))
     }
 
     @Test

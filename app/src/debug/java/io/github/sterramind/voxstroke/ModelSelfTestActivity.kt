@@ -7,8 +7,6 @@ import android.util.Log
 import android.widget.ScrollView
 import android.widget.TextView
 import java.io.File
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 
 /**
  * Debug-build-only offline model verification harness. Never packaged in release builds.
@@ -101,58 +99,7 @@ class ModelSelfTestActivity : Activity() {
         }.start()
     }
 
-    private fun readPcm16Wav(file: File): ShortArray {
-        val bytes = file.readBytes()
-        require(bytes.size > 44) { "WAV file too small: ${file.absolutePath}" }
-        val buffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
-        require(String(bytes, 0, 4, Charsets.US_ASCII) == "RIFF") { "Not a RIFF WAV" }
-        var pos = 12
-        var audioFormat = 1
-        var channels = 1
-        var sampleRate = 16000
-        var bitsPerSample = 16
-        var dataOffset = -1
-        var dataSize = 0
-        while (pos + 8 <= bytes.size) {
-            val id = String(bytes, pos, 4, Charsets.US_ASCII)
-            val size = buffer.getInt(pos + 4)
-            val body = pos + 8
-            if (body + size > bytes.size) break
-            when (id) {
-                "fmt " -> {
-                    audioFormat = buffer.getShort(body).toInt() and 0xffff
-                    channels = buffer.getShort(body + 2).toInt() and 0xffff
-                    sampleRate = buffer.getInt(body + 4)
-                    bitsPerSample = buffer.getShort(body + 14).toInt() and 0xffff
-                }
-                "data" -> {
-                    dataOffset = body
-                    dataSize = size
-                }
-            }
-            pos = body + size + (size and 1)
-        }
-        require(dataOffset >= 0 && bitsPerSample == 16) { "Unsupported WAV (format=$audioFormat bits=$bitsPerSample)" }
-        val frames = dataSize / (2 * channels)
-        val mono = ShortArray(frames)
-        for (i in 0 until frames) {
-            val base = dataOffset + i * 2 * channels
-            mono[i] = buffer.getShort(base)
-        }
-        if (sampleRate == 16000) return mono
-        // Simple linear resample for non-16k test files.
-        val targetCount = (mono.size.toLong() * 16000L / sampleRate).toInt().coerceAtLeast(1)
-        val out = ShortArray(targetCount)
-        val ratio = sampleRate.toDouble() / 16000.0
-        for (i in 0 until targetCount) {
-            val src = i * ratio
-            val idx = src.toInt().coerceIn(0, mono.size - 1)
-            val next = (idx + 1).coerceAtMost(mono.size - 1)
-            val frac = src - idx
-            out[i] = (mono[idx] * (1 - frac) + mono[next] * frac).toInt().toShort()
-        }
-        return out
-    }
+    private fun readPcm16Wav(file: File): ShortArray = PcmWav.fromWav(file.readBytes())
 
     private companion object {
         const val TAG = "Voxstroke-SelfTest"

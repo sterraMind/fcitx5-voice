@@ -105,4 +105,5 @@ dependencies {
     implementation("io.ktor:ktor-server-websockets:3.6.3")
     testImplementation("junit:junit:4.13.2")
     testImplementation("io.ktor:ktor-server-test-host:3.6.3")
+    testImplementation("io.ktor:ktor-client-websockets:3.6.3")
 }

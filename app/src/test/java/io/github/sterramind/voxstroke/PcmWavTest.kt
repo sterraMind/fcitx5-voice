@@ -11,6 +11,16 @@ import java.nio.ByteOrder
 
 class PcmWavTest {
     @Test
+    fun encodeWavRoundTripsThroughFromWav() {
+        val samples = shortArrayOf(0, 1000, -1000, 32767, -32768)
+
+        val wav = PcmWav.encodeWav(samples)
+
+        assertEquals(44 + samples.size * 2, wav.size)
+        assertArrayEquals(samples, PcmWav.fromWav(wav))
+    }
+
+    @Test
     fun parsesMono16kPcmWithoutResampling() {
         val samples = shortArrayOf(0, 100, -100, 32767, -32768)
         val wav = wav(sampleRate = 16_000, data = samples.toLittleEndianBytes())

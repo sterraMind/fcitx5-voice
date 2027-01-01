@@ -88,8 +88,10 @@ internal class AsrServerService : Service(), AsrServerBackend {
             stopSelf()
             return START_NOT_STICKY
         }
-        startAsForeground(settings)
-        startServer(settings)
+        // 解析一次监听地址，通知与实际绑定共用同一个结果。
+        val bind = AsrServerBind.resolve(settings, AsrServerBind.localInterfaces())
+        startAsForeground(settings, bind)
+        startServer(settings, bind)
         isRunning = true
         return START_NOT_STICKY
     }
@@ -246,9 +248,18 @@ internal class AsrServerService : Service(), AsrServerBackend {
 
     // ---- 服务生命周期 ----
 
-    private fun startServer(settings: AsrServerSettings) {
+    private fun startServer(settings: AsrServerSettings, bind: AsrServerBindResult) {
         if (!serverStarted.compareAndSet(false, true)) return
-        val host = AsrServerBind.resolve()
+        val host = when (bind) {
+            is AsrServerBindResult.Bound -> bind.host
+            is AsrServerBindResult.Invalid -> {
+                // 解析失败（地址不在本机接口上等）：不启动监听，原因由设置页展示。
+                serverStarted.set(false)
+                android.util.Log.w(TAG, "SERVER_BIND_FAILED reason=${bind.reason}")
+                stopSelf()
+                return
+            }
+        }
         val token = AppSettings(this).loadOrCreateAsrServerToken()
         val httpServer = AsrHttpServer(this, token)
         val started = httpServer.start(host, settings.port)
@@ -301,9 +312,9 @@ internal class AsrServerService : Service(), AsrServerBackend {
         }
     }
 
-    private fun startAsForeground(settings: AsrServerSettings) {
+    private fun startAsForeground(settings: AsrServerSettings, bind: AsrServerBindResult) {
         ensureChannel()
-        val notification = buildNotification(settings)
+        val notification = buildNotification(settings, bind)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             ServiceCompat.startForeground(
                 this,
@@ -328,7 +339,7 @@ internal class AsrServerService : Service(), AsrServerBackend {
         )
     }
 
-    private fun buildNotification(settings: AsrServerSettings): Notification {
+    private fun buildNotification(settings: AsrServerSettings, bind: AsrServerBindResult): Notification {
         val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         val contentIntent = PendingIntent.getActivity(
             this,
@@ -342,7 +353,8 @@ internal class AsrServerService : Service(), AsrServerBackend {
             Intent(this, AsrServerService::class.java).setAction(ACTION_STOP),
             flags,
         )
-        val host = AsrServerBind.displayHost()
+        // 显示的地址与实际绑定一致；解析失败的通知只是 startForegroundService 的瞬时占位，随后立即 stopSelf。
+        val host = (bind as? AsrServerBindResult.Bound)?.displayHost ?: AsrServerBind.DEFAULT_HOST
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_launcher_monochrome)
             .setContentTitle(getString(R.string.asr_server_notification_title))
@@ -385,39 +397,94 @@ internal class AsrServerService : Service(), AsrServerBackend {
     }
 }
 
+/** 本机网络接口的 IPv4 快照，用于监听地址解析与设置页的「本机地址」列表。 */
+internal data class AsrServerInterface(val name: String, val addresses: List<String>)
+
+/** 监听地址解析失败的具体原因，设置页据此显示提示。 */
+internal enum class AsrServerBindError {
+    /** 「指定地址」模式下没有填写地址。 */
+    EMPTY_HOST,
+
+    /** 填写的地址不是合法的 IPv4 地址。 */
+    INVALID_FORMAT,
+
+    /** 填写的地址不在本机任何网络接口上。 */
+    NOT_ON_INTERFACE,
+}
+
+/** 监听地址解析结果：[Bound] 携带实际绑定的地址，[Invalid] 表示服务不应按该设置启动。 */
+internal sealed interface AsrServerBindResult {
+    /** host 为实际绑定地址；displayHost 为设置页与通知显示的地址（0.0.0.0 时显示本机可达地址）。 */
+    data class Bound(val host: String, val displayHost: String) : AsrServerBindResult
+
+    /** 服务不应启动；reason 供设置页显示原因。 */
+    data class Invalid(val reason: AsrServerBindError) : AsrServerBindResult
+}
+
 /**
- * 监听地址选择（design.md 决策 5）：默认 `0.0.0.0`；检测到 tailscale0 接口时优先绑定它的
- * IPv4 地址，避免把服务暴露到整个局域网。
+ * 监听地址解析（openspec asr-server-bind-address）：按设置从接口快照解析实际绑定地址。
+ * 纯函数，接口列表由调用方注入，便于单测覆盖各种网络环境。
  */
 internal object AsrServerBind {
     const val DEFAULT_HOST = "0.0.0.0"
     const val TAILSCALE_INTERFACE = "tailscale0"
 
-    fun resolve(): String = tailscaleAddress() ?: DEFAULT_HOST
+    fun resolve(settings: AsrServerSettings, interfaces: List<AsrServerInterface>): AsrServerBindResult =
+        when (settings.bindMode) {
+            AsrServerBindMode.AUTO ->
+                tailscaleAddress(interfaces)?.let { AsrServerBindResult.Bound(it, it) }
+                    ?: AsrServerBindResult.Bound(DEFAULT_HOST, reachableAddress(interfaces) ?: DEFAULT_HOST)
+            AsrServerBindMode.ALL ->
+                AsrServerBindResult.Bound(DEFAULT_HOST, reachableAddress(interfaces) ?: DEFAULT_HOST)
+            AsrServerBindMode.CUSTOM -> resolveCustom(settings.bindHost.trim(), interfaces)
+        }
 
-    /** 设置页与通知里展示的地址。 */
-    fun displayHost(): String = tailscaleAddress() ?: localAddress() ?: DEFAULT_HOST
+    private fun resolveCustom(host: String, interfaces: List<AsrServerInterface>): AsrServerBindResult = when {
+        host.isEmpty() -> AsrServerBindResult.Invalid(AsrServerBindError.EMPTY_HOST)
+        !isValidIpv4(host) -> AsrServerBindResult.Invalid(AsrServerBindError.INVALID_FORMAT)
+        interfaces.none { host in it.addresses } ->
+            AsrServerBindResult.Invalid(AsrServerBindError.NOT_ON_INTERFACE)
+        else -> AsrServerBindResult.Bound(host, host)
+    }
 
-    fun tailscaleAddress(): String? = runCatching {
-        interfaces()
-            .filter { it.name == TAILSCALE_INTERFACE && it.isUp }
-            .flatMap { it.inetAddresses.asSequence() }
-            .filterIsInstance<Inet4Address>()
-            .firstOrNull { !it.isLoopbackAddress }
-            ?.hostAddress
-    }.getOrNull()
+    /** tailscale0 接口的 IPv4 地址；没有该接口或地址时返回 null。 */
+    fun tailscaleAddress(interfaces: List<AsrServerInterface>): String? =
+        interfaces.firstOrNull { it.name == TAILSCALE_INTERFACE }
+            ?.addresses?.firstOrNull { !it.startsWith("127.") }
 
-    /** 第一个非回环的 IPv4 地址，仅用于提示用户本机在局域网里的地址。 */
-    fun localAddress(): String? = runCatching {
-        interfaces()
-            .filter { it.isUp && !it.isLoopback }
-            .flatMap { it.inetAddresses.asSequence() }
-            .filterIsInstance<Inet4Address>()
-            .firstOrNull { !it.isLoopbackAddress && !it.isLinkLocalAddress }
-            ?.hostAddress
-    }.getOrNull()
+    /**
+     * 0.0.0.0 绑定时显示的第一个可达地址（跳过回环与链路本地），便于客户端填写；没有则显示 0.0.0.0。
+     */
+    private fun reachableAddress(interfaces: List<AsrServerInterface>): String? =
+        interfaces.asSequence()
+            .flatMap { it.addresses.asSequence() }
+            .firstOrNull { !it.startsWith("127.") && !it.startsWith("169.254.") }
 
-    private fun interfaces(): List<NetworkInterface> = runCatching {
+    /** 校验 IPv4：四段、每段最多三位数字、无前导零、每段不超过 255。 */
+    fun isValidIpv4(value: String): Boolean {
+        val parts = value.split('.')
+        if (parts.size != 4) return false
+        return parts.all { part ->
+            part.isNotEmpty() && part.length <= 3 && part.all(Char::isDigit) &&
+                (part.length == 1 || part[0] != '0') && part.toInt() <= 255
+        }
+    }
+
+    /** 枚举本机已启用接口的 IPv4 地址快照；枚举失败时返回空列表。 */
+    fun localInterfaces(): List<AsrServerInterface> = runCatching {
         NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
+            .filter { it.isUp }
+            .map { nic ->
+                AsrServerInterface(
+                    name = nic.name,
+                    addresses = nic.inetAddresses.asSequence()
+                        .filterIsInstance<Inet4Address>()
+                        .filter { !it.isAnyLocalAddress }
+                        .mapNotNull { it.hostAddress?.takeIf(String::isNotEmpty) }
+                        .distinct()
+                        .toList(),
+                )
+            }
+            .filter { it.addresses.isNotEmpty() }
     }.getOrDefault(emptyList())
 }

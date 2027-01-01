@@ -205,6 +205,16 @@
     <string name="asr_server_token_regenerated">New token saved. Existing clients must be updated.</string>
     <string name="asr_server_listen">Listening address</string>
     <string name="asr_server_listen_hint">http://%1$s:%2$d</string>
+    <string name="asr_server_bind_mode_auto">Auto (Tailscale preferred)</string>
+    <string name="asr_server_bind_mode_all">All interfaces (0.0.0.0)</string>
+    <string name="asr_server_bind_mode_custom">Custom address</string>
+    <string name="asr_server_bind_host_hint">IPv4 address, e.g. 192.168.1.23</string>
+    <string name="asr_server_local_addresses">Addresses on this device</string>
+    <string name="asr_server_local_addresses_empty">No IPv4 address detected</string>
+    <string name="asr_server_bind_host_invalid">Enter a valid IPv4 address, for example 192.168.1.23.</string>
+    <string name="asr_server_bind_error_empty">No listen address is set; the server will not start with this setting.</string>
+    <string name="asr_server_bind_error_invalid">The listen address is not a valid IPv4 address.</string>
+    <string name="asr_server_bind_error_not_local">The listen address is not on any network interface of this device; the server will not start with this setting.</string>
     <string name="asr_server_notification_title">Local ASR server running</string>
     <string name="asr_server_notification_text">Listening on %1$s:%2$d</string>
     <string name="asr_server_stop_action">Stop server</string>

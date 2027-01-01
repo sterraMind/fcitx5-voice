@@ -61,6 +61,9 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var debugModeSwitch: MaterialSwitch
     private lateinit var debugSaveAudioSwitch: MaterialSwitch
     private lateinit var asrServerSwitch: MaterialSwitch
+    private lateinit var asrServerBindMode: Spinner
+    private lateinit var asrServerBindHost: EditText
+    private lateinit var asrServerAddressList: LinearLayout
 
     /** 为 true 时表示开关正在被代码同步，监听器不应据此启动或停止服务。 */
     private var syncingAsrServerSwitch = false
@@ -211,6 +214,8 @@ class SettingsActivity : AppCompatActivity() {
         renderAsrServerNotificationPermission()
         syncAsrServerSwitch()
         renderAsrServerListen()
+        // 本机地址列表每次进入设置页都重新枚举，反映最新的网络环境。
+        renderAsrServerAddressList()
         // Pick up models installed from the model market while this screen was paused.
         refreshModels()
     }
@@ -253,6 +258,9 @@ class SettingsActivity : AppCompatActivity() {
         debugSaveAudioSwitch = findViewById(R.id.debug_save_audio)
         asrServerSwitch = findViewById(R.id.asr_server_enabled)
         asrServerPort = findViewById(R.id.asr_server_port)
+        asrServerBindMode = findViewById(R.id.asr_server_bind_mode)
+        asrServerBindHost = findViewById(R.id.asr_server_bind_host)
+        asrServerAddressList = findViewById(R.id.asr_server_address_list)
         asrServerTokenValue = findViewById(R.id.asr_server_token_value)
         asrServerListenValue = findViewById(R.id.asr_server_listen_value)
         asrServerNotificationStatus = findViewById(R.id.asr_server_notification_status)
@@ -622,9 +630,41 @@ class SettingsActivity : AppCompatActivity() {
         val settings = settingsStore.loadAsrServerSettings()
         asrServerSwitch.isChecked = settings.enabled
         asrServerPort.setText(settings.port.toString())
+        asrServerBindMode.setLabels(
+            listOf(
+                getString(R.string.asr_server_bind_mode_auto),
+                getString(R.string.asr_server_bind_mode_all),
+                getString(R.string.asr_server_bind_mode_custom),
+            ),
+        )
+        asrServerBindMode.setSelection(ASR_BIND_MODES.indexOf(settings.bindMode).coerceAtLeast(0))
+        asrServerBindHost.setText(settings.bindHost)
+        updateAsrServerBindHostVisibility()
         showAsrServerToken(settingsStore.loadOrCreateAsrServerToken())
         renderAsrServerListen()
         renderAsrServerNotificationPermission()
+
+        // 先从已保存的设置恢复选项，再挂监听器，避免初始化过程触发保存与重启。
+        asrServerBindMode.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                applyAsrServerBindMode(ASR_BIND_MODES.getOrElse(position) { AsrServerBindMode.AUTO })
+            }
+            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+        }
+        // 地址输入过程中只刷新提示；真正落盘与重启放在编辑完成或失焦时，与端口输入一致。
+        asrServerBindHost.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: android.text.Editable?) = renderAsrServerListen()
+        })
+        asrServerBindHost.setOnEditorActionListener { _, _, _ ->
+            applyAsrServerHostChange()
+            true
+        }
+        asrServerBindHost.setOnFocusChangeListener { _, hasFocus ->
+            if (!hasFocus) applyAsrServerHostChange()
+        }
+        renderAsrServerAddressList()
 
         // 端口输入过程中只刷新地址提示；真正落盘与重启放在编辑完成或失焦时，
         // 避免每敲一个字符就重启一次服务。
@@ -691,8 +731,121 @@ class SettingsActivity : AppCompatActivity() {
     private fun renderAsrServerListen() {
         val port = asrServerPort.text.toString().toIntOrNull()
             ?: settingsStore.loadAsrServerSettings().port
-        asrServerListenValue.text = getString(R.string.asr_server_listen_hint, AsrServerBind.displayHost(), port)
+        val stored = settingsStore.loadAsrServerSettings()
+        val mode = ASR_BIND_MODES.getOrElse(asrServerBindMode.selectedItemPosition) { stored.bindMode }
+        val host = if (mode == AsrServerBindMode.CUSTOM) {
+            asrServerBindHost.text.toString().trim()
+        } else {
+            stored.bindHost
+        }
+        when (val bind = AsrServerBind.resolve(stored.copy(bindMode = mode, bindHost = host), AsrServerBind.localInterfaces())) {
+            is AsrServerBindResult.Bound -> {
+                asrServerListenValue.text = getString(R.string.asr_server_listen_hint, bind.displayHost, port)
+                asrServerListenValue.setTextColor(getColor(R.color.voice_text_secondary))
+            }
+            is AsrServerBindResult.Invalid -> {
+                asrServerListenValue.setText(bind.reason.textRes())
+                asrServerListenValue.setTextColor(getColor(R.color.settings_status_warn))
+            }
+        }
     }
+
+    private fun AsrServerBindError.textRes(): Int = when (this) {
+        AsrServerBindError.EMPTY_HOST -> R.string.asr_server_bind_error_empty
+        AsrServerBindError.INVALID_FORMAT -> R.string.asr_server_bind_error_invalid
+        AsrServerBindError.NOT_ON_INTERFACE -> R.string.asr_server_bind_error_not_local
+    }
+
+    /** 切换监听地址模式：保存设置并刷新提示；服务在跑且新设置能解析出地址时才重启。 */
+    private fun applyAsrServerBindMode(mode: AsrServerBindMode) {
+        updateAsrServerBindHostVisibility()
+        val current = settingsStore.loadAsrServerSettings()
+        val host = if (mode == AsrServerBindMode.CUSTOM) {
+            asrServerBindHost.text.toString().trim()
+        } else {
+            current.bindHost
+        }
+        if (current.bindMode == mode && current.bindHost == host) return
+        settingsStore.saveAsrServerSettings(current.copy(bindMode = mode, bindHost = host))
+        renderAsrServerListen()
+        restartAsrServerIfRunning()
+    }
+
+    /** 地址编辑完成：非法 IPv4 提示并回退到已保存的值；合法且变化时保存，服务在跑就重启。 */
+    private fun applyAsrServerHostChange() {
+        val current = settingsStore.loadAsrServerSettings()
+        if (current.bindMode != AsrServerBindMode.CUSTOM) return
+        val typed = asrServerBindHost.text.toString().trim()
+        if (typed.isNotEmpty() && !AsrServerBind.isValidIpv4(typed)) {
+            Toast.makeText(this, R.string.asr_server_bind_host_invalid, Toast.LENGTH_LONG).show()
+            if (typed != current.bindHost) asrServerBindHost.setText(current.bindHost)
+            return
+        }
+        if (typed == current.bindHost) return
+        settingsStore.saveAsrServerSettings(current.copy(bindHost = typed))
+        renderAsrServerListen()
+        restartAsrServerIfRunning()
+    }
+
+    /** 监听设置变化且解析通过时重启服务；解析失败保留旧绑定，原因由设置页显示。 */
+    private fun restartAsrServerIfRunning() {
+        if (!AsrServerService.isRunning) return
+        val resolved = AsrServerBind.resolve(
+            settingsStore.loadAsrServerSettings(),
+            AsrServerBind.localInterfaces(),
+        )
+        if (resolved !is AsrServerBindResult.Bound) return
+        AsrServerService.restart(this)
+        Toast.makeText(this, R.string.asr_server_restarting, Toast.LENGTH_SHORT).show()
+    }
+
+    private fun updateAsrServerBindHostVisibility() {
+        val mode = ASR_BIND_MODES.getOrElse(asrServerBindMode.selectedItemPosition) { AsrServerBindMode.AUTO }
+        asrServerBindHost.visibility = if (mode == AsrServerBindMode.CUSTOM) View.VISIBLE else View.GONE
+    }
+
+    /** 列出本机接口的 IPv4 地址；点一下填进地址输入框。每次进入设置页都会重新生成。 */
+    private fun renderAsrServerAddressList() {
+        asrServerAddressList.removeAllViews()
+        val interfaces = AsrServerBind.localInterfaces()
+        if (interfaces.isEmpty()) {
+            asrServerAddressList.addView(newAddressRow(null, getString(R.string.asr_server_local_addresses_empty)))
+            return
+        }
+        val background = android.util.TypedValue().also {
+            theme.resolveAttribute(android.R.attr.selectableItemBackground, it, true)
+        }.resourceId
+        interfaces.forEach { nic ->
+            nic.addresses.forEach { address ->
+                asrServerAddressList.addView(newAddressRow(address, "${nic.name}  $address", background))
+            }
+        }
+    }
+
+    /** 「本机地址」列表的一行；address 为 null 时是「未检测到」提示，不可点击。 */
+    private fun newAddressRow(address: String?, text: String, background: Int = 0): TextView =
+        TextView(this).apply {
+            this.text = text
+            textSize = 14f
+            setTextColor(getColor(R.color.voice_text_primary))
+            setPadding(0, dp(6), 0, dp(6))
+            if (address != null) {
+                isClickable = true
+                if (background != 0) setBackgroundResource(background)
+                setOnClickListener {
+                    asrServerBindHost.setText(address)
+                    val customIndex = ASR_BIND_MODES.indexOf(AsrServerBindMode.CUSTOM)
+                    if (asrServerBindMode.selectedItemPosition != customIndex) {
+                        // 先填输入框再切模式，保存「指定地址」时地址已经就位。
+                        asrServerBindMode.setSelection(customIndex)
+                    } else {
+                        applyAsrServerHostChange()
+                    }
+                }
+            }
+        }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private fun renderAsrServerNotificationPermission() {
         val granted = hasNotificationPermission()
@@ -906,6 +1059,12 @@ class SettingsActivity : AppCompatActivity() {
         private val AUDIO_SOURCE_MODES = listOf(
             AudioSourceMode.VOICE_RECOGNITION,
             AudioSourceMode.VOICE_COMMUNICATION,
+        )
+        /** 「监听地址」下拉的选项顺序，与界面上显示的三项一一对应。 */
+        private val ASR_BIND_MODES = listOf(
+            AsrServerBindMode.AUTO,
+            AsrServerBindMode.ALL,
+            AsrServerBindMode.CUSTOM,
         )
         private const val GITHUB_REPOSITORY_URL = "https://github.com/sterraMind/voxstroke"
         private val VAD_THRESHOLDS = floatArrayOf(0.15f, AsrSettings.DEFAULT_VAD_THRESHOLD, 0.4f)

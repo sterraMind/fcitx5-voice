@@ -157,6 +157,18 @@ internal data class LlmSettings(
     }
 }
 
+/** 监听地址模式（openspec asr-server-bind-address）。 */
+internal enum class AsrServerBindMode(val code: String) {
+    AUTO("auto"),
+    ALL("all"),
+    CUSTOM("custom");
+
+    companion object {
+        fun fromCode(code: String?): AsrServerBindMode =
+            entries.firstOrNull { it.code == code } ?: AUTO
+    }
+}
+
 /**
  * 本地 ASR HTTP 服务设置（openspec phone-asr-http-server）。
  * 默认关闭：只有用户主动打开开关后 [AsrServerService] 才会监听端口。
@@ -166,6 +178,10 @@ internal data class AsrServerSettings(
     val port: Int = DEFAULT_PORT,
     /** 首次开启时生成，之后保持不变；设置页可查看与复制。 */
     val token: String = "",
+    /** 监听地址模式：自动（Tailscale 优先）、所有接口或指定地址。 */
+    val bindMode: AsrServerBindMode = AsrServerBindMode.AUTO,
+    /** [AsrServerBindMode.CUSTOM] 时生效：用户指定的本机 IPv4 地址。 */
+    val bindHost: String = "",
 ) {
     companion object {
         const val DEFAULT_PORT = 8765
@@ -309,6 +325,8 @@ internal class AppSettings(context: Context) {
         enabled = preferences.getBoolean(KEY_ASR_SERVER_ENABLED, false),
         port = preferences.getInt(KEY_ASR_SERVER_PORT, AsrServerSettings.DEFAULT_PORT),
         token = preferences.getString(KEY_ASR_SERVER_TOKEN, "").orEmpty(),
+        bindMode = AsrServerBindMode.fromCode(preferences.getString(KEY_ASR_SERVER_BIND_MODE, null)),
+        bindHost = preferences.getString(KEY_ASR_SERVER_BIND_HOST, "").orEmpty().trim(),
     )
 
     fun saveAsrServerSettings(settings: AsrServerSettings) {
@@ -316,6 +334,8 @@ internal class AppSettings(context: Context) {
             .putBoolean(KEY_ASR_SERVER_ENABLED, settings.enabled)
             .putInt(KEY_ASR_SERVER_PORT, settings.port)
             .putString(KEY_ASR_SERVER_TOKEN, settings.token)
+            .putString(KEY_ASR_SERVER_BIND_MODE, settings.bindMode.code)
+            .putString(KEY_ASR_SERVER_BIND_HOST, settings.bindHost.trim())
             .apply()
     }
 
@@ -394,6 +414,8 @@ internal class AppSettings(context: Context) {
         const val KEY_ASR_SERVER_ENABLED = "asr_server_enabled"
         const val KEY_ASR_SERVER_PORT = "asr_server_port"
         const val KEY_ASR_SERVER_TOKEN = "asr_server_token"
+        const val KEY_ASR_SERVER_BIND_MODE = "asr_server_bind_mode"
+        const val KEY_ASR_SERVER_BIND_HOST = "asr_server_bind_host"
 
         /**
          * 影响识别器构建的偏好键（load() 读取的全部键）。

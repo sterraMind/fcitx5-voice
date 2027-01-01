@@ -205,6 +205,16 @@
     <string name="asr_server_token_regenerated">新しいトークンを保存しました。既存のクライアントは更新が必要です。</string>
     <string name="asr_server_listen">リッスンアドレス</string>
     <string name="asr_server_listen_hint">http://%1$s:%2$d</string>
+    <string name="asr_server_bind_mode_auto">自動（Tailscale 優先）</string>
+    <string name="asr_server_bind_mode_all">すべてのインターフェース（0.0.0.0）</string>
+    <string name="asr_server_bind_mode_custom">アドレスを指定</string>
+    <string name="asr_server_bind_host_hint">IPv4 アドレス（例: 192.168.1.23）</string>
+    <string name="asr_server_local_addresses">この端末のアドレス</string>
+    <string name="asr_server_local_addresses_empty">IPv4 アドレスを検出できませんでした</string>
+    <string name="asr_server_bind_host_invalid">有効な IPv4 アドレス（例: 192.168.1.23）を入力してください。</string>
+    <string name="asr_server_bind_error_empty">リッスンアドレスが未入力のため、この設定ではサーバーは起動しません。</string>
+    <string name="asr_server_bind_error_invalid">リッスンアドレスが有効な IPv4 アドレスではありません。</string>
+    <string name="asr_server_bind_error_not_local">リッスンアドレスがこの端末のネットワークインターフェースにないため、この設定ではサーバーは起動しません。</string>
     <string name="asr_server_notification_title">ローカル ASR サーバー実行中</string>
     <string name="asr_server_notification_text">%1$s:%2$d で待機中</string>
     <string name="asr_server_stop_action">サーバーを停止</string>

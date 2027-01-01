@@ -205,6 +205,16 @@
     <string name="asr_server_token_regenerated">새 토큰을 저장했습니다. 기존 클라이언트는 갱신이 필요합니다.</string>
     <string name="asr_server_listen">수신 주소</string>
     <string name="asr_server_listen_hint">http://%1$s:%2$d</string>
+    <string name="asr_server_bind_mode_auto">자동(Tailscale 우선)</string>
+    <string name="asr_server_bind_mode_all">모든 인터페이스(0.0.0.0)</string>
+    <string name="asr_server_bind_mode_custom">주소 지정</string>
+    <string name="asr_server_bind_host_hint">IPv4 주소(예: 192.168.1.23)</string>
+    <string name="asr_server_local_addresses">이 기기의 주소</string>
+    <string name="asr_server_local_addresses_empty">IPv4 주소를 찾을 수 없습니다</string>
+    <string name="asr_server_bind_host_invalid">올바른 IPv4 주소(예: 192.168.1.23)를 입력하세요.</string>
+    <string name="asr_server_bind_error_empty">수신 주소가 입력되지 않아 이 설정으로는 서버가 시작되지 않습니다.</string>
+    <string name="asr_server_bind_error_invalid">수신 주소가 올바른 IPv4 주소가 아닙니다.</string>
+    <string name="asr_server_bind_error_not_local">수신 주소가 이 기기의 네트워크 인터페이스에 없어 이 설정으로는 서버가 시작되지 않습니다.</string>
     <string name="asr_server_notification_title">로컬 ASR 서버 실행 중</string>
     <string name="asr_server_notification_text">%1$s:%2$d에서 수신 중</string>
     <string name="asr_server_stop_action">서버 중지</string>

@@ -151,8 +151,9 @@ python3 scripts/generate-play-store-assets.py
 | Collect or share user data? | No |
 | Encrypted in transit | Not applicable |
 | Request data deletion | Not applicable |
-| Microphone | Used for voice input; processed on device only; not stored or shared |
+| Microphone | Used for voice input; processed on device by default; not stored. Audio is uploaded only if the user enables the remote speech service, and then only to the endpoint the user configured |
 | Analytics / ads / accounts | No |
+| Remote speech service (off by default) | When on (after an upload warning is confirmed), captured audio is sent as WAV to the transcription endpoint the user configured and the returned text is inserted as-is; it does not pass through the project operator |
 | Cloud LLM refinement (off by default) | When on, recognized text goes to the endpoint the user configured; it does not pass through the project operator |
 
 ## Content rating

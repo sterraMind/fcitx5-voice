@@ -82,8 +82,8 @@ Only one WebSocket session runs at a time; a second connection receives `{"type"
 
 ## Offline and privacy properties
 
-- `INTERNET` permission is declared for downloading user-selected models in the Model Market (`ModelDownloadManager`), for the optional local ASR server to accept inbound connections, and for Cloud LLM refinement, which sends recognized text to the user-configured endpoint when the feature is on. The app never sends audio over the network.
-- Speech recognition has no cloud fallback and always runs on-device via sherpa-onnx.
+- `INTERNET` permission is declared for downloading user-selected models in the Model Market (`ModelDownloadManager`), for the optional local ASR server to accept inbound connections, for Cloud LLM refinement, which sends recognized text to the user-configured endpoint when the feature is on, and for the optional remote speech service, which uploads captured audio as WAV to the user-configured transcription endpoint when the feature is on. Audio leaves the device only when the user turns on the remote speech service.
+- Speech recognition runs on-device via sherpa-onnx by default; when the user enables the remote speech service, the input method loads no local ASR model, performs no on-device ASR inference (local VAD segmentation is also skipped because its model ships inside the ASR model package), and delegates recognition to the configured endpoint. There is no automatic fallback between the two paths.
 - Audio is bounded in memory; it is not written to shared or private storage. The local ASR server decodes uploaded audio in memory and discards it.
 - The local ASR server is off by default, requires a Bearer token, and binds a Tailscale interface address in preference to `0.0.0.0` when one is present.
 - Logs contain durations, sample counts, result lengths, and error diagnostics, never raw PCM or complete transcript text.

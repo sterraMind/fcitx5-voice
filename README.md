@@ -42,7 +42,7 @@ VoiceInputMethodService (lifecycle, UI, InputConnection)
 
 - **Audio**: 16 kHz, mono, signed PCM16. Recording has no fixed length limit; the no-segment fallback decodes only the latest 30 seconds.
 - **ASR**: Silero VAD probabilities every 512 samples drive a local endpoint state machine; each completed segment is decoded offline. Segments are committed after pauses (about 700 ms by default), not word by word. Supported families: `SENSE_VOICE`, `PARAFORMER`, `WHISPER`, `FUNASR_NANO`, `QWEN3_ASR`.
-- **Network**: recognition is 100% on-device. The `INTERNET` permission is used only for model downloads the user starts in **Settings → Model Market**. Audio and transcripts are never uploaded.
+- **Network**: speech recognition is 100% on-device. `INTERNET` is used for model downloads the user starts in **Settings → Model Market**, for optional Cloud LLM refinement (off by default; sends recognized text to the endpoint the user configures), and for the optional local ASR server (off by default; accepts inbound requests from other devices). Microphone audio is never uploaded.
 - **ABI / Android**: `arm64-v8a` only; `minSdk 28`, `targetSdk 36`.
 
 See [docs/architecture.md](docs/architecture.md) for lifecycle and resource details.
@@ -171,13 +171,15 @@ curl -X POST http://PHONE:8765/v1/audio/transcriptions \
 
 Audio must be 16 kHz mono 16-bit PCM WAV; convert other input with `ffmpeg -i input -ar 16000 -ac 1 -c:a pcm_s16le out.wav`.
 
-## Offline guarantee
+## Privacy and network behaviour
 
-- `INTERNET` is used solely for user-initiated model market downloads; no audio or transcripts are ever uploaded.
-- No telemetry, cloud ASR, or background network access exists.
+- No telemetry, cloud ASR, advertising, or account system exists, and there is no background network access unless the user enables an optional feature.
+- `INTERNET` is used for user-initiated model market downloads, optional Cloud LLM refinement, and the optional local ASR server. Microphone audio is never uploaded.
+- **Cloud LLM refinement** (off by default): when enabled in Settings with a base URL and model name, Voxstroke POSTs the recognized text to the OpenAI-compatible endpoint the user configured, together with the API key if provided. The endpoint operator's privacy terms apply to that text. No audio is sent.
+- **Local ASR server** (off by default): listens on a TCP port and accepts authenticated inbound recognition requests from other devices; audio is decoded in memory and never written to disk. See [the local ASR server section](#local-asr-server) above.
 - Audio stays in bounded in-memory VAD and 30-second fallback buffers and is discarded after recognition, unless the user enables debug recording.
-- Debug recordings are stored only in app-private storage (`filesDir/debug_recordings/`), off by default, and never uploaded.
-- Transcripts are committed only to the active Android `InputConnection`.
+- Debug recordings are stored only in app-private storage (`filesDir/debug_recordings/`), off by default, and are never uploaded automatically.
+- Without refinement or the local ASR server enabled, recognized text is committed only to the active Android `InputConnection`.
 
 More details: [PRIVACY.md](PRIVACY.md) and [app/src/main/assets/legal/privacy_policy.txt](app/src/main/assets/legal/privacy_policy.txt).
 

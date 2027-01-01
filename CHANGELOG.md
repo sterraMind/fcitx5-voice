@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+## 0.6.1 (versionCode 15) — 2027-01-02
+
+### Fixed
+
+- Privacy and network wording in `README.md`, `README.zh-CN.md`, `PRIVACY.md`, the bundled `privacy_policy.txt`, `docs/architecture.md`, and `docs/google-play-listing.md` no longer claims that transcripts are never uploaded. Both optional network features are now documented with their default-off state: Cloud LLM refinement POSTs recognized text to the endpoint the user configures, and the local ASR server accepts inbound audio from other devices.
+- `LEGAL` regression test `LegalAssetsTest.privacyDocumentsDiscloseOptionalNetworkFeatures` fails if any of those documents drops the disclosure or reintroduces the contradicted wording.
+
+### Added
+
+- `docs/issue-triage-sop.md`: how each external issue is verified, triaged into doc fix / code fix / feature evaluation / need-more-info, answered, and closed, with the external references used for this decision.
+
 ## 0.6.0 (versionCode 14) — 2027-01-02
 
 ### Added

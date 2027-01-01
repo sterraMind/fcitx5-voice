@@ -23,6 +23,12 @@
 - 一个变更只解决一个内聚目标；完成后归档，不长期保留多个并行变更。
 - 内部调研文档写入 `docs/internal/` 且不提交 Git；公开文档写入 `docs/` 并随版本维护。
 
+## Issue 处理规范
+
+- 收到外部 Issue 按 `docs/issue-triage-sop.md` 处理：先按代码、测试、配置与清单核对报告事实，再分流为文档修正、代码修复、功能评估或补充信息四类，逐条给出结论。
+- 报告人提出的建议不要求全部实现；不采纳时必须在答复中写明理由和可用的替代办法。
+- 文档修正必须覆盖全部副本（双语 README、`PRIVACY.md`、应用内 `privacy_policy.txt`、`docs/architecture.md`、`docs/google-play-listing.md`），并用单元测试防止旧表述回归。
+
 ## 分支、提交与版本
 
 - 一个功能点创建一个分支，从 `main` 拉出；分支命名使用 `feat/<scope>-<short>`、`fix/<scope>-<short>`、`docs/<scope>-<short>`、`chore/<scope>-<short>`。

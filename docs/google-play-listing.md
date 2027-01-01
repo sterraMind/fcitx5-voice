@@ -148,9 +148,9 @@ python3 scripts/generate-play-store-assets.py
 
 | Question | Answer |
 |---|---|
-| Collect or share user data? | No |
-| Encrypted in transit | Not applicable |
-| Request data deletion | Not applicable |
+| Collect or share user data? | Only when a user explicitly enables an optional feature: Cloud LLM refinement POSTs recognized text to the endpoint configured by that user, and the local ASR server accepts audio sent by a client in memory. Both are off by default. |
+| Encrypted in transit | HTTPS to the user-configured refinement endpoint (plain HTTP is possible if the user configures it); local ASR server on tailnet or local network |
+| Request data deletion | Not applicable; the app retains no transcripts on its own servers, and debug recordings can be deleted in Settings |
 | Microphone | Used for voice input; processed on device only; not stored or shared |
 | Analytics / ads / accounts | No |
 

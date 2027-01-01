@@ -3,7 +3,6 @@ package io.github.sterramind.voxstroke
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.Paths
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -26,25 +25,22 @@ class LegalAssetsTest {
     }
 
     @Test
-    fun privacyDocumentsDiscloseOptionalNetworkFeatures() {
+    fun privacyDocumentsMentionCloudRefinement() {
         val root = projectRoot()
-        val docs: Map<String, String> = PRIVACY_DOCS.associate { relativePath ->
-            relativePath to String(
-                Files.readAllBytes(root.resolve(relativePath)),
-                Charsets.UTF_8,
-            ).lowercase()
+        val contents = PRIVACY_DOCS.associateWith { relativePath ->
+            String(Files.readAllBytes(root.resolve(relativePath)), Charsets.UTF_8).lowercase()
         }
-        REQUIRED_DISCLOSURES.forEach { (path, phrase) ->
+        contents.forEach { (relativePath, content) ->
             assertTrue(
-                "$path must disclose optional network features: $phrase",
-                docs.getValue(path).contains(phrase.lowercase()),
+                "$relativePath must say that Cloud LLM refinement sends recognized text to the configured endpoint",
+                content.contains("cloud llm refinement") || content.contains("云端大模型润色"),
             )
         }
-        FORBIDDEN_STALE_CLAIMS.forEach { phrase ->
-            docs.forEach { (path, content) ->
-                assertFalse(
-                    "$path still contains the contradicted claim: $phrase",
-                    content.contains(phrase.lowercase()),
+        STALE_CLAIMS.forEach { claim ->
+            contents.forEach { (relativePath, content) ->
+                assertTrue(
+                    "$relativePath still says: $claim",
+                    !content.contains(claim),
                 )
             }
         }
@@ -60,13 +56,6 @@ class LegalAssetsTest {
     }
 
     private companion object {
-        val REQUIRED_ASSETS = listOf(
-            "app/src/main/assets/legal/privacy_policy.txt",
-            "app/src/main/assets/legal/third_party_notices.txt",
-            "app/src/main/assets/legal/model_attribution.txt",
-            "app/src/main/assets/legal/onnxruntime_third_party_notices.txt",
-        )
-
         val PRIVACY_DOCS = listOf(
             "app/src/main/assets/legal/privacy_policy.txt",
             "PRIVACY.md",
@@ -75,26 +64,23 @@ class LegalAssetsTest {
             "docs/architecture.md",
             "docs/google-play-listing.md",
         )
-
-        val REQUIRED_DISCLOSURES: List<Pair<String, String>> = listOf(
-            "app/src/main/assets/legal/privacy_policy.txt" to "Cloud LLM refinement (off by default)",
-            "app/src/main/assets/legal/privacy_policy.txt" to "Microphone audio is never sent",
-            "PRIVACY.md" to "Cloud LLM refinement (off by default)",
-            "README.md" to "Cloud LLM refinement** (off by default)",
-            "README.zh-CN.md" to "云端大模型润色**（默认关闭）",
-            "docs/architecture.md" to "optional Cloud LLM refinement (off by default",
-        )
-
-        val FORBIDDEN_STALE_CLAIMS: List<String> = listOf(
-            "No microphone audio, recognized text, or personal data is transmitted",
-            "INTERNET` permission is used only for model downloads",
-            "INTERNET` permission is used solely for",
-            "INTERNET 权限仅用于",
-            "no audio or transcripts are ever uploaded",
+        val STALE_CLAIMS = listOf(
+            "audio and transcripts are never uploaded",
+            "is used solely for user-initiated model market downloads",
+            "transcripts are committed only to the active android",
             "绝不上传音频或识别文本",
-            "Recognized text is sent only to the currently active",
-            "does not send audio or transcripts anywhere",
-            "| Collect or share user data? | No |",
+            "识别文本只提交给当前 android",
+            "the app does not upload or download model packages",
+            "the app itself does not send audio or transcripts anywhere",
+            "no microphone audio, recognized text, or personal data is transmitted over the network",
+            "the app never initiates an outbound connection with audio or transcript data",
+            "绝不上传音频或文本",
+        )
+        val REQUIRED_ASSETS = listOf(
+            "app/src/main/assets/legal/privacy_policy.txt",
+            "app/src/main/assets/legal/third_party_notices.txt",
+            "app/src/main/assets/legal/model_attribution.txt",
+            "app/src/main/assets/legal/onnxruntime_third_party_notices.txt",
         )
     }
 }

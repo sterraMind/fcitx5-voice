@@ -42,7 +42,7 @@ VoiceInputMethodService（生命周期、界面、InputConnection）
 
 - **音频**：16 kHz、单声道、有符号 PCM16；录音无固定时长上限，无语音片段时回退识别只处理最近 30 秒。
 - **识别**：每 512 个采样点计算一次 Silero VAD 概率，由本地端点状态机切分语音，再对每个完整片段执行离线解码。按停顿分段提交（默认约 700 ms 静音），不是逐字流式输出。支持 `SENSE_VOICE`、`PARAFORMER`、`WHISPER`、`FUNASR_NANO`、`QWEN3_ASR` 模型族。
-- **网络**：语音识别 100% 在设备本地完成；`INTERNET` 权限用于用户在「设置 → 模型市场」中主动发起的模型下载、可选的云端大模型润色（默认关闭，识别文本发往用户填写的接口地址）以及可选的本地 ASR 服务（默认关闭，接收其他设备的请求）。麦克风音频绝不上传。
+- **网络**：语音识别 100% 在设备本地完成；`INTERNET` 权限用于用户在「设置 → 模型市场」中主动发起的模型下载，以及可选的「云端大模型润色」——开启后会把识别文本发送到你自己配置的接口地址。音频不会上传。
 - **ABI / Android**：仅 `arm64-v8a`；`minSdk 28`，`targetSdk 36`。
 
 生命周期和资源管理详见 [docs/architecture.md](docs/architecture.md)。
@@ -171,15 +171,13 @@ curl -X POST http://PHONE:8765/v1/audio/transcriptions \
 
 音频必须是 16 kHz 单声道 16-bit PCM WAV，其他格式先用 `ffmpeg -i input -ar 16000 -ac 1 -c:a pcm_s16le out.wav` 转换。
 
-## 隐私与网络行为
+## 离线与隐私
 
-- 不包含遥测、云端识别、广告或账号体系；除非用户主动开启可选功能，否则没有后台网络访问。
-- `INTERNET` 权限用于用户主动发起的模型市场下载、可选的云端大模型润色以及可选的本地 ASR 服务。麦克风音频绝不上传。
-- **云端大模型润色**（默认关闭）：在设置中填写接口地址和模型名称并开启后，Voxstroke 会将识别文本 POST 到用户配置的 OpenAI 兼容接口，如填写了密钥会一并带上。该文本在该接口服务端的处理方式由其自己的隐私条款决定，本项目不发送音频。
-- **本地 ASR 服务**（默认关闭）：监听 TCP 端口，接收其他设备经过令牌鉴权的识别请求；音频只在内存中解码，不写入存储。详见[本地 ASR 服务](#本地-asr-服务)一节。
+- `INTERNET` 权限用于用户主动发起的模型市场下载；开启「云端大模型润色」后，识别文本会发送到你配置的接口，除此之外不上传音频或识别文本。
+- 不包含遥测、云端识别或后台网络访问。
 - 音频只保存在有界内存 VAD 缓冲区和最长 30 秒的回退缓冲区中，识别后即丢弃；仅在用户开启调试记录时才会保存到本地。
-- 调试记录保存在应用私有目录（`filesDir/debug_recordings/`），默认关闭，不会自动上传。
-- 未开启润色与本地 ASR 服务时，识别文本只提交给当前 Android `InputConnection`。
+- 调试记录保存在应用私有目录（`filesDir/debug_recordings/`），默认关闭，且绝不上传。
+- 识别文本提交给当前 Android `InputConnection`；开启「云端大模型润色」时同时发送到你配置的接口。
 
 更多说明见 [PRIVACY.md](PRIVACY.md) 与 [app/src/main/assets/legal/privacy_policy.txt](app/src/main/assets/legal/privacy_policy.txt)。
 

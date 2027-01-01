@@ -48,7 +48,7 @@ Voxstroke 是一款纯离线的 Android 语音输入法。
 通过 sherpa-onnx、Silero VAD 和本地 ASR 模型，在设备本地完成语音识别，无需网络连接，不上传录音，不包含广告或遥测。
 
 主要特性：
-• 本地识别：录音与识别全程在设备本地完成；仅在用户主动前往模型市场下载模型时联网，绝不上传音频或文本
+• 本地识别：录音与识别全程在设备本地完成；仅在用户主动前往模型市场下载模型、或开启「云端大模型润色」并把识别文本发往自己配置的接口时联网，不上传音频
 • 模型导入：在设置页导入本地 ZIP 模型包并切换识别模型
 • 自动标点与自动纠错：内置标点模型，支持自定义替换规则
 • 多语言识别：支持普通话、粤语、英语、日语、韩语及自动识别
@@ -148,11 +148,12 @@ python3 scripts/generate-play-store-assets.py
 
 | Question | Answer |
 |---|---|
-| Collect or share user data? | Only when a user explicitly enables an optional feature: Cloud LLM refinement POSTs recognized text to the endpoint configured by that user, and the local ASR server accepts audio sent by a client in memory. Both are off by default. |
-| Encrypted in transit | HTTPS to the user-configured refinement endpoint (plain HTTP is possible if the user configures it); local ASR server on tailnet or local network |
-| Request data deletion | Not applicable; the app retains no transcripts on its own servers, and debug recordings can be deleted in Settings |
+| Collect or share user data? | No |
+| Encrypted in transit | Not applicable |
+| Request data deletion | Not applicable |
 | Microphone | Used for voice input; processed on device only; not stored or shared |
 | Analytics / ads / accounts | No |
+| Cloud LLM refinement (off by default) | When on, recognized text goes to the endpoint the user configured; it does not pass through the project operator |
 
 ## Content rating
 

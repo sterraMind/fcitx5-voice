@@ -82,7 +82,7 @@ Only one WebSocket session runs at a time; a second connection receives `{"type"
 
 ## Offline and privacy properties
 
-- `INTERNET` permission is declared for downloading user-selected models in the Model Market (`ModelDownloadManager`), for optional Cloud LLM refinement (off by default; POSTs recognized text to the user-configured OpenAI-compatible endpoint), and, when the user enables it, for the optional local ASR server to accept inbound connections. Microphone audio is never sent over the network.
+- `INTERNET` permission is declared for downloading user-selected models in the Model Market (`ModelDownloadManager`), for the optional local ASR server to accept inbound connections, and for Cloud LLM refinement, which sends recognized text to the user-configured endpoint when the feature is on. The app never sends audio over the network.
 - Speech recognition has no cloud fallback and always runs on-device via sherpa-onnx.
 - Audio is bounded in memory; it is not written to shared or private storage. The local ASR server decodes uploaded audio in memory and discards it.
 - The local ASR server is off by default, requires a Bearer token, and binds a Tailscale interface address in preference to `0.0.0.0` when one is present.

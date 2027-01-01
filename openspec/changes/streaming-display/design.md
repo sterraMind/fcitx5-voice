@@ -23,9 +23,20 @@
 - 优点：首反馈延迟不受停顿限制，预览实时跟随，是真正的流式体验。
 - 缺点：需要新增流式模型资产与下载项（体积、许可、模型清单）；与 SenseVoice 离线流程并存带来内存与切换复杂度；流式转写缺少 SenseVoice 现有的标点与替换规则配套，后处理需要重做。改动面远大于路线 a，与低优先级定位不符。
 
+#### 参考实现：VoiceBoard fork 的两段式方案
+
+上游 stormrise/fcitx5-sensevoice 的 fork [`llMooreyll/VoiceBoard`](https://github.com/llMooreyll/VoiceBoard)（提交 6a0c372「Migrate built-in ASR engine to two-pass X-ASR with Silero VAD」，2026-11-25）已经实现了两段式流式上屏。以下模型与延迟数字均来自该 fork 的 README，抓取日期 2027-01-02，未在本项目实测：
+
+1. 说话期间由 25 MB 的流式模型 `sherpa-onnx-streaming-zipformer-small-ctc-zh-int8-2025-04-01`（ONLINE_ZIPFORMER2_CTC，Apache-2.0，冷加载约 0.5 秒）输出实时预览文字，直接显示在文本框里；
+2. 停顿或松开麦克风后，离线模型 `sherpa-onnx-x-asr-zipformer-transducer-zh-en-punct-int8-2026-06-03`（HuggingFace `GilgameshWind/X-ASR-zh-en`，OFFLINE_TRANSDUCER，约 168 MB，Apache-2.0，内置标点，支持 transducer 原生热词）在约 150–350 毫秒内重新识别该段并替换预览文字。
+
+可选的双语流式模型：`sherpa-onnx-streaming-zipformer-small-bilingual-zh-en-2023-02-16`（ONLINE_TRANSDUCER，int8 编码器约 32 MB，Apache-2.0，支持原生热词）。该 fork 的 README 还写明：模型冷启动期间先把 PCM 缓存在内存里，模型就绪后以 20 倍以上速度追上；VAD 与流式模型先加载，离线模型随后在后台加载。
+
+另有 fork `kamjin3086/andriod-voice-ime` 只做「按停顿分段、每段识别完立即上屏」，其 SPEC.md 明确写「No original word-by-word preview」，属于分段提交而非流式预览；Voxstroke 现在已经是这种分段提交。
+
 ### 结论
 
-两条路线不互斥：路线 a 是路线 b 的展示层前置，预览区、标注、提交时机的可观察行为在两条路线下一致，差别只在数据来源。首版只做路线 a；若实测首段显示延迟不可接受（tasks 第 1 项、第 2 项），再评估路线 b。
+两条路线不互斥：路线 a 是路线 b 的展示层前置，预览区、标注、提交时机的可观察行为在两条路线下一致，差别只在数据来源。首版只做路线 a；若实测首段显示延迟不可接受（tasks 第 1 项、第 2 项），再评估路线 b，届时可参考上方 VoiceBoard 的两段式参考实现。
 
 ## 首版范围建议（只做路线 a）
 
@@ -52,3 +63,4 @@
 - 与「提交后纠正」的关系：`post-commit-correction` 变更计划用 composing 状态承载「预览 → 定稿/修正」。本变更的预览区与它合并为同一机制（预览区即 composing 文本），还是两个独立阶段（先预览区后 composing）？需先协调再实现。
 - 段落中途撤回：识别进行中用户想丢掉已预览的某一段（而非取消整次录音），交互如何设计——点按删除、长按撤回，还是首版不支持、只能整体取消？
 - 候选字是否需要展示多个候选：SenseVoice 无 N-best 输出，首版候选层只有识别原文一列；是否引入多次解码生成候选属路线 b 之后的议题。
+- 流式预览文字与离线纠正后的最终文字在面板空白区域如何区分显示（候选字、自动纠正后的字）：路线 b 两段式下同一段会先出现流式预览、后被离线重识别结果替换；两层文字沿用「纠正后文字为主体、识别原文为辅助」的标注样式，还是预览层另加标记，需要先定义。

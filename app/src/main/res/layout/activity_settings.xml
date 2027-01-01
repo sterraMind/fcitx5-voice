@@ -227,6 +227,11 @@
                 style="@style/SettingsPrimaryButton"
                 android:text="@string/import_model" />
 
+            <Button
+                android:id="@+id/open_model_market"
+                style="@style/SettingsSecondaryButton"
+                android:text="@string/tab_model_market" />
+
             <View style="@style/SettingsDivider" />
 
             <com.google.android.material.materialswitch.MaterialSwitch

@@ -144,7 +144,6 @@
     <string name="market_license">许可证：%1$s</string>
     <string name="voice_settings">设置</string>
     <string name="market_bundled">已内置</string>
-    <string name="market_switch_current">切换为当前模型</string>
     <string name="asr_provider">推理后端</string>
     <string name="asr_provider_description">NPU 推理为实验性功能，不支持时会自动回退 CPU</string>
     <string name="provider_cpu">CPU（默认）</string>

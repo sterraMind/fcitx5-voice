@@ -79,6 +79,17 @@ class ModelMarketFragment : Fragment() {
         val progressText = card.findViewById<TextView>(R.id.market_item_progress_text)
         val actionButton = card.findViewById<Button>(R.id.market_item_action)
         val secondaryButton = card.findViewById<Button>(R.id.market_item_secondary)
+        val currentModelId = AppSettings(requireContext()).load().modelId
+
+        // Start every branch below from the layout's default visibility so a card
+        // never inherits a GONE state left by another branch of the same render.
+        downloadView.visibility = View.GONE
+        noteView.visibility = View.GONE
+        progressGroup.visibility = View.GONE
+        actionsView.visibility = View.VISIBLE
+        actionButton.visibility = View.VISIBLE
+        actionButton.isEnabled = true
+        secondaryButton.visibility = View.VISIBLE
 
         nameView.text = model.displayName
         val metaParts = mutableListOf(familyLabel(model.family))
@@ -119,9 +130,10 @@ class ModelMarketFragment : Fragment() {
                     noteView.setTextColor(ContextCompat.getColor(requireContext(), R.color.voice_text_secondary))
                     actionButton.text = getString(R.string.market_restore)
                     actionButton.setOnClickListener { restoreModel(model) }
+                    // Already uninstalled; deleting it again makes no sense.
                     secondaryButton.visibility = View.GONE
                 } else {
-                    val isCurrent = AppSettings(requireContext()).load().modelId == model.id
+                    val isCurrent = currentModelId == model.id
                     noteView.text =
                         if (model.kind == ModelKind.PUNCTUATION) getString(R.string.market_bundled_punctuation) else getString(R.string.market_bundled)
                     noteView.visibility = View.VISIBLE
@@ -129,19 +141,21 @@ class ModelMarketFragment : Fragment() {
                     when {
                         // Bundled models live in the APK assets, so switching only
                         // changes the stored modelId; nothing is downloaded.
-                        model.kind == ModelKind.ASR && !isCurrent -> {
-                            actionButton.text = getString(R.string.market_switch_current)
+                        model.kind == ModelKind.ASR && isCurrent -> {
+                            // The active model keeps a disabled state marker instead of a switch action.
+                            actionButton.text = getString(R.string.active_model)
+                            actionButton.isEnabled = false
+                        }
+                        model.kind == ModelKind.ASR -> {
+                            actionButton.text = getString(R.string.market_use_model)
                             actionButton.setOnClickListener { switchToModel(model) }
                         }
-                        model.kind == ModelKind.PUNCTUATION -> {
-                            actionButton.visibility = View.GONE
-                        }
+                        // Punctuation models have no switch action; they follow the master switch.
                         else -> {
                             actionButton.visibility = View.GONE
                         }
                     }
                     // Same entry point as downloaded models: ModelManager.uninstall(id).
-                    secondaryButton.visibility = View.VISIBLE
                     secondaryButton.text = getString(R.string.market_delete)
                     secondaryButton.setOnClickListener { confirmDelete(model) }
                 }
@@ -156,9 +170,14 @@ class ModelMarketFragment : Fragment() {
                 noteView.text = getString(R.string.market_installed)
                 noteView.visibility = View.VISIBLE
                 noteView.setTextColor(ContextCompat.getColor(requireContext(), R.color.settings_status_ok))
-                actionButton.text = getString(R.string.market_use_model)
-                actionButton.setOnClickListener { switchToModel(model) }
-                secondaryButton.visibility = View.VISIBLE
+                if (currentModelId == model.id) {
+                    // The active model keeps a disabled state marker instead of a switch action.
+                    actionButton.text = getString(R.string.active_model)
+                    actionButton.isEnabled = false
+                } else {
+                    actionButton.text = getString(R.string.market_use_model)
+                    actionButton.setOnClickListener { switchToModel(model) }
+                }
                 secondaryButton.text = getString(R.string.market_delete)
                 secondaryButton.setOnClickListener { confirmDelete(model) }
             }
@@ -283,6 +302,10 @@ class ModelMarketFragment : Fragment() {
             getString(R.string.market_model_switched, model.displayName),
             Toast.LENGTH_SHORT,
         ).show()
+        // Re-render right away: the switched card becomes the disabled active state and
+        // the previously active card regains its switch button.
+        renderList()
+        (activity as? Host)?.onMarketActiveModelChanged(model.id)
     }
 
     private fun confirmDelete(model: MarketModel) {
@@ -296,22 +319,28 @@ class ModelMarketFragment : Fragment() {
 
     private fun deleteModel(model: MarketModel) {
         lifecycleScope.launch(Dispatchers.IO) {
-            val result = runCatching { ModelManager(requireContext()).uninstall(model.id) }
+            val manager = ModelManager(requireContext())
+            val result = runCatching { manager.uninstall(model.id) }
+            // Resolve the fallback on IO: it may restore the bundled default and verify
+            // its assets. Only the active model needs a fallback.
+            val fallbackId = if (result.isSuccess && AppSettings(requireContext()).load().modelId == model.id) {
+                manager.fallbackAsrModelId()
+            } else {
+                null
+            }
             withContext(Dispatchers.Main) {
                 result.onSuccess {
-                    val store = AppSettings(requireContext())
-                    val settings = store.load()
-                    if (settings.modelId == model.id) {
-                        // Fall back to whatever is still installed; the settings page asks to
-                        // download a model when the list is empty.
-                        val fallback = ModelManager(requireContext()).installedAsrModels().firstOrNull()?.id
-                        store.save(settings.copy(modelId = fallback ?: settings.modelId))
+                    fallbackId?.let { newId ->
+                        val store = AppSettings(requireContext())
+                        store.save(store.load().copy(modelId = newId))
                     }
                     Toast.makeText(
                         requireContext(),
                         R.string.market_model_deleted,
                         Toast.LENGTH_SHORT,
                     ).show()
+                    // Let the host re-read the stored model so its own controls follow.
+                    fallbackId?.let { (activity as? Host)?.onMarketActiveModelChanged(it) }
                 }.onFailure {
                     // Same policy as SettingsActivity uninstall: keep the failure in the log only.
                     Log.w(TAG, "MODEL_DELETE_FAILED", it)
@@ -360,6 +389,14 @@ class ModelMarketFragment : Fragment() {
         ModelFamily.FUNASR_NANO -> "FunASR Nano"
         ModelFamily.QWEN3_ASR -> "Qwen3-ASR"
         null -> ""
+    }
+
+    /**
+     * Hosts that show the active model outside the market (the settings screen's model
+     * spinner) implement this to re-read the stored model after a switch or delete.
+     */
+    interface Host {
+        fun onMarketActiveModelChanged(modelId: String)
     }
 
     private class CardViews(

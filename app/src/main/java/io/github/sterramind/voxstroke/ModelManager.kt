@@ -109,6 +109,22 @@ internal class ModelManager(private val context: Context) {
         return bundled
     }
 
+    /**
+     * Model id the settings fall back to when the active model disappears (deleted,
+     * corrupted or uninstalled): the bundled default while it is usable, else the first
+     * installed model. When neither is usable the bundled default is restored, so the
+     * IME always ends up with a loadable model.
+     */
+    fun fallbackAsrModelId(): String {
+        val bundled = BundledModels.ASR_MODELS.first()
+        val bundledUsable =
+            !isDisabled(bundled.id) && runCatching { verifyAssets(bundled) }.getOrDefault(false)
+        if (bundledUsable) return bundled.id
+        customManifests().firstOrNull()?.let { return it.definition.id }
+        if (isDisabled(bundled.id)) restore(bundled.id)
+        return bundled.id
+    }
+
     private fun bundledDefinition(id: String): CatalogModel? =
         BundledModels.ASR_MODELS.firstOrNull { it.id == id }
             ?: BundledModels.PUNCTUATION.takeIf { it.id == id }

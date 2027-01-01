@@ -319,22 +319,28 @@ class ModelMarketFragment : Fragment() {
 
     private fun deleteModel(model: MarketModel) {
         lifecycleScope.launch(Dispatchers.IO) {
-            val result = runCatching { ModelManager(requireContext()).uninstall(model.id) }
+            val manager = ModelManager(requireContext())
+            val result = runCatching { manager.uninstall(model.id) }
+            // Resolve the fallback on IO: it may restore the bundled default and verify
+            // its assets. Only the active model needs a fallback.
+            val fallbackId = if (result.isSuccess && AppSettings(requireContext()).load().modelId == model.id) {
+                manager.fallbackAsrModelId()
+            } else {
+                null
+            }
             withContext(Dispatchers.Main) {
                 result.onSuccess {
-                    val store = AppSettings(requireContext())
-                    val settings = store.load()
-                    if (settings.modelId == model.id) {
-                        // Fall back to whatever is still installed; the settings page asks to
-                        // download a model when the list is empty.
-                        val fallback = ModelManager(requireContext()).installedAsrModels().firstOrNull()?.id
-                        store.save(settings.copy(modelId = fallback ?: settings.modelId))
+                    fallbackId?.let { newId ->
+                        val store = AppSettings(requireContext())
+                        store.save(store.load().copy(modelId = newId))
                     }
                     Toast.makeText(
                         requireContext(),
                         R.string.market_model_deleted,
                         Toast.LENGTH_SHORT,
                     ).show()
+                    // Let the host re-read the stored model so its own controls follow.
+                    fallbackId?.let { (activity as? Host)?.onMarketActiveModelChanged(it) }
                 }.onFailure {
                     // Same policy as SettingsActivity uninstall: keep the failure in the log only.
                     Log.w(TAG, "MODEL_DELETE_FAILED", it)

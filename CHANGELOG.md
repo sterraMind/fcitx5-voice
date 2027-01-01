@@ -7,7 +7,6 @@
 ### Changed
 
 - README, `PRIVACY.md` and the in-app privacy policy now say that Cloud LLM refinement (off by default) sends the recognized text to the endpoint you configure. No audio is sent.
-- Added `docs/issue-triage-sop.md` and a matching rule in `AGENTS.md`.
 
 ## 0.6.0 (versionCode 14) — 2027-01-02
 

@@ -158,10 +158,9 @@ class TextPostProcessingTest {
     }
 
     @Test
-    fun defaultKeepModePreservesPunctuationWithoutTrailingPeriod() {
+    fun keepModePreservesPunctuationWithoutTrailingPeriod() {
         val fake = FakePunctuation { "$it。" }
-        val settings = AsrSettings()
-        assertEquals(PunctuationMode.KEEP, settings.punctuationMode)
+        val settings = AsrSettings(punctuationMode = PunctuationMode.KEEP)
         assertEquals(PunctuationMode.KEEP, settings.effectivePunctuationMode)
         val processor = TextPostProcessor(fake, settings)
         assertEquals("你好，世界。今天天气很好", processor.process("你好，世界。今天天气很好。"))

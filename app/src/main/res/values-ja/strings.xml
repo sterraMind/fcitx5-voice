@@ -21,7 +21,7 @@
     <string name="model_import_success">モデルを読み込みました：%1$s</string>
     <string name="model_import_failed">読み込みに失敗しました：%1$s</string>
     <string name="use_punctuation">句読点とテキスト正規化</string>
-    <string name="use_punctuation_description">句読点の追加と、口述した数字などの書き起こし変換を行います</string>
+    <string name="use_punctuation_description">認識結果に自動で句読点を追加します。追加方法は詳細設定で選べます</string>
     <string name="use_auto_correction">自動修正</string>
     <string name="use_auto_correction_description">空白の整形と独自の置換ルールを適用します</string>
     <string name="edit_correction_rules">置換ルール</string>
@@ -150,10 +150,10 @@
     <string name="provider_qnn">Qualcomm NPU（QNN）</string>
     <string name="provider_nnapi">NNAPI</string>
     <string name="punctuation_mode">句読点モード</string>
-    <string name="punctuation_mode_description">認識テキストの句読点処理方式。保持はモデルの句読点をそのまま使い末尾に句点を足しません。スマート/そのままは句読点モデルを使用します。オフは句読点を除去します。</string>
-    <string name="punctuation_mode_keep">モデルの句読点を保持（デフォルト）</string>
-    <string name="punctuation_mode_smart">スマート句読点（句読点モデル使用）</string>
-    <string name="punctuation_mode_auto">モデル出力そのまま</string>
+    <string name="punctuation_mode_description">認識テキストの句読点処理方式。スマート/自動は句読点モデルを使用します。保持はモデルの句読点をそのまま使い末尾に句点を足しません。句読点のオン/オフはメインページにあります。</string>
+    <string name="punctuation_mode_keep">モデルの句読点を保持</string>
+    <string name="punctuation_mode_smart">スマート句読点（デフォルト）</string>
+    <string name="punctuation_mode_auto">自動句読点</string>
     <string name="sentence_end_period">完全な文に句点を追加</string>
     <string name="sentence_end_period_description">「スマート句読点」モードでのみ有効です。短いフレーズには句点を付けません。</string>
     <string name="debug_mode">デバッグログ</string>

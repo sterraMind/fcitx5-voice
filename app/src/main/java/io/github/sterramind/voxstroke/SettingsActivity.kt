@@ -40,7 +40,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-class SettingsActivity : AppCompatActivity() {
+class SettingsActivity : AppCompatActivity(), ModelMarketFragment.Host {
     private val settingsStore by lazy { AppSettings(this) }
     private lateinit var uiLanguageSpinner: Spinner
     private lateinit var uiThemeSpinner: Spinner
@@ -77,6 +77,10 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var generalScroll: View
     private lateinit var advancedScroll: View
     private lateinit var modelMarketContainer: View
+    private lateinit var bottomNav: BottomNavigationView
+
+    /** Currently visible page: 0 = general, 1 = advanced, 2 = model market; null before the first showTab. */
+    private var shownTab: Int? = null
     private var installedModels: List<CatalogModel> = emptyList()
     private var correctionRules: List<CorrectionRule> = emptyList()
     // The punctuation-mode spinner offers KEEP/SMART/AUTO; OFF is derived from the master switch.
@@ -186,6 +190,10 @@ class SettingsActivity : AppCompatActivity() {
         findViewById<Button>(R.id.import_model).setOnClickListener {
             importModelLauncher.launch(arrayOf("application/zip", "application/x-zip-compressed", "*/*"))
         }
+        findViewById<Button>(R.id.open_model_market).setOnClickListener {
+            // Reuse the bottom bar's tab switch so the market page opens in place.
+            bottomNav.selectedItemId = R.id.page_model_market
+        }
         findViewById<Button>(R.id.edit_correction_rules).setOnClickListener { showCorrectionRulesDialog() }
         findViewById<Button>(R.id.open_debug_logs).setOnClickListener {
             startActivity(Intent(this, DebugSessionsActivity::class.java))
@@ -269,8 +277,8 @@ class SettingsActivity : AppCompatActivity() {
 
     /** Bottom bar with three pages: index 0 = general, 1 = advanced, 2 = model market. Only one is attached at a time. */
     private fun bindTabs() {
-        val nav = findViewById<BottomNavigationView>(R.id.settings_bottom_nav)
-        nav.setOnItemSelectedListener { item ->
+        bottomNav = findViewById(R.id.settings_bottom_nav)
+        bottomNav.setOnItemSelectedListener { item ->
             showTab(
                 when (item.itemId) {
                     R.id.page_advanced -> 1
@@ -281,7 +289,7 @@ class SettingsActivity : AppCompatActivity() {
             true
         }
         showTab(
-            when (nav.selectedItemId) {
+            when (bottomNav.selectedItemId) {
                 R.id.page_advanced -> 1
                 R.id.page_model_market -> 2
                 else -> 0
@@ -290,15 +298,31 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun showTab(position: Int) {
+        // Re-read the model list when the user comes back to the general page: models
+        // may have been switched, installed or deleted on the market tab meanwhile.
+        val returnToGeneral = position == 0 && shownTab != null && shownTab != 0
+        shownTab = position
         generalScroll.visibility = if (position == 0) View.VISIBLE else View.GONE
         advancedScroll.visibility = if (position == 1) View.VISIBLE else View.GONE
         // The market fragment is added once and only shown/hidden afterwards, so a
         // download in progress survives tab switches; the view keeps its state.
         modelMarketContainer.visibility = if (position == 2) View.VISIBLE else View.GONE
+        if (returnToGeneral) refreshModels()
         if (position == 2) {
             // A freshly added fragment renders on its own onResume; an existing one
             // re-renders here so external changes (imports, installs) show up.
             ensureModelMarketFragment()?.refreshIfShown()
+        }
+    }
+
+    /** The model market switched, installed or deleted the active model; follow the store. */
+    override fun onMarketActiveModelChanged(modelId: String) {
+        val index = installedModels.indexOfFirst { it.id == modelId }
+        if (index >= 0) {
+            modelSpinner.setSelection(index)
+        } else {
+            // The cached list is stale (e.g. the market deleted the active model); reload it.
+            refreshModels(modelId)
         }
     }
 

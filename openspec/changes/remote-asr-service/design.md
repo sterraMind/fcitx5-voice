@@ -12,7 +12,7 @@
 
 ### 决策 1：识别路径分流抽成纯函数（决策单测的落点）
 
-新增纯函数 `VoiceAsrMode.decide(remoteEnabled: Boolean, baseUrl: String): VoiceAsrMode`（`LocalEngine` / `RemoteService`），规则：
+新增纯函数 `VoiceAsrMode.decide(remoteAsrEnabled: Boolean): VoiceAsrMode`（`LOCAL_ENGINE` / `REMOTE_SERVICE`，另有 `isValidBaseUrl(baseUrl)` 与 `endpointOf(baseUrl)` 两个独立纯函数）：
 
 - `remoteEnabled == false` → `LocalEngine`（与现状完全一致）。
 - `remoteEnabled == true` 且 base URL 是合法的 http/https URL → `RemoteService`。

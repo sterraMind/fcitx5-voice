@@ -2,11 +2,24 @@
 
 ## Unreleased
 
+## 0.6.0 (versionCode 14) — 2027-01-02
+
+### Added
+
+- Optional local ASR HTTP service (off by default): a foreground service exposing `GET /health` and `POST /v1/audio/transcriptions` over the tailnet, with a Bearer token generated in settings. Audio is decoded in memory and never written to disk.
+- Model residency setting: keep engines resident, release when the panel closes, or release after 5 or 30 minutes. Releasing engines now triggers a one-time native ONNX memory purge.
+
 ### Changed
 
-- Renamed the product to Voxstroke; the applicationId and namespace are now `io.github.sterramind.voxstroke`. Installs as a new app next to the old one; uninstall the old Fcitx5 Voice build and re-enable the keyboard.
-- New launcher icon.
-- Repository moved to https://github.com/sterraMind/voxstroke.
+- New launcher icon: an orange speech bubble holding a microphone, centred in the adaptive icon safe zone.
+- The space key glyph is now a wide rounded bracket centred on the key.
+- Silent recordings no longer reach the ASR model: the fallback decode path requires at least two VAD speech frames, so short silent sessions produce no text.
+
+### Fixed
+
+- The local ASR service switch in settings now reflects the real service state after the process is force-stopped or the service is stopped from the notification.
+- Release builds no longer fail in R8 on JDK classes referenced by Ktor that do not exist on Android.
+- The full v0.5.0 brand rename and Fcitx5/SenseVoice attribution remain in place; the applicationId is still `io.github.sterramind.voxstroke`. Installs as a new app next to the old Fcitx5 Voice build; uninstall the old build and re-enable the keyboard.
 
 ## 0.4.1 (versionCode 12) — 2026-12-25
 

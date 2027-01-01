@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    远程语音服务（openspec remote-asr-service）：
+    用户自填的服务地址通常是 tailnet / 局域网内的明文 HTTP（如 http://100.64.0.8:8765），
+    Android 9+ 默认禁止明文 HTTP，这里按地址类型放行；应用自身不新增任何默认出站请求。
+    用户开启远程语音服务前会看到云端传输警告，确认后才会向该地址发送音频。
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

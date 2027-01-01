@@ -203,6 +203,18 @@ internal data class AsrServerSettings(
     }
 }
 
+/**
+ * 远程语音服务设置（openspec remote-asr-service）。
+ * 默认关闭：开启后输入法不加载本地模型、不做本地推理，录音音频发往用户填写的云端接口。
+ */
+internal data class RemoteAsrSettings(
+    val enabled: Boolean = false,
+    /** 服务地址 base URL，例如 http://100.64.0.8:8765；实际请求发到 {base}/v1/audio/transcriptions。 */
+    val baseUrl: String = "",
+    /** 可选访问令牌；非空时请求附 Authorization: Bearer <token>。 */
+    val token: String = "",
+)
+
 internal data class AsrSettings(
     val language: RecognitionLanguage = RecognitionLanguage.AUTO,
     val useInverseTextNormalization: Boolean = true,
@@ -350,6 +362,20 @@ internal class AppSettings(context: Context) {
             .apply()
     }
 
+    fun loadRemoteAsrSettings(): RemoteAsrSettings = RemoteAsrSettings(
+        enabled = preferences.getBoolean(KEY_REMOTE_ASR_ENABLED, false),
+        baseUrl = preferences.getString(KEY_REMOTE_ASR_BASE_URL, "").orEmpty().trim(),
+        token = preferences.getString(KEY_REMOTE_ASR_TOKEN, "").orEmpty(),
+    )
+
+    fun saveRemoteAsrSettings(settings: RemoteAsrSettings) {
+        preferences.edit()
+            .putBoolean(KEY_REMOTE_ASR_ENABLED, settings.enabled)
+            .putString(KEY_REMOTE_ASR_BASE_URL, settings.baseUrl.trim())
+            .putString(KEY_REMOTE_ASR_TOKEN, settings.token)
+            .apply()
+    }
+
     fun loadAsrServerSettings(): AsrServerSettings = AsrServerSettings(
         enabled = preferences.getBoolean(KEY_ASR_SERVER_ENABLED, false),
         port = preferences.getInt(KEY_ASR_SERVER_PORT, AsrServerSettings.DEFAULT_PORT),
@@ -445,6 +471,9 @@ internal class AppSettings(context: Context) {
         const val KEY_ASR_SERVER_TOKEN = "asr_server_token"
         const val KEY_ASR_SERVER_BIND_MODE = "asr_server_bind_mode"
         const val KEY_ASR_SERVER_BIND_HOST = "asr_server_bind_host"
+        const val KEY_REMOTE_ASR_ENABLED = "remote_asr_enabled"
+        const val KEY_REMOTE_ASR_BASE_URL = "remote_asr_base_url"
+        const val KEY_REMOTE_ASR_TOKEN = "remote_asr_token"
 
         /**
          * 影响识别器构建的偏好键（load() 读取的全部键）。

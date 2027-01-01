@@ -17,6 +17,30 @@ internal object PcmWav {
     /** Sample rate the recognition engine and VAD expect. */
     const val TARGET_SAMPLE_RATE = 16_000
 
+    /**
+     * Encodes mono 16 kHz PCM16 samples into a RIFF/WAVE byte payload.
+     * Mirror of [fromWav]: the output of this function is accepted by it unchanged.
+     */
+    fun encodeWav(samples: ShortArray, sampleRate: Int = TARGET_SAMPLE_RATE): ByteArray {
+        val dataSize = samples.size * 2
+        val buffer = ByteBuffer.allocate(44 + dataSize).order(ByteOrder.LITTLE_ENDIAN)
+        buffer.put("RIFF".toByteArray(Charsets.US_ASCII))
+        buffer.putInt(36 + dataSize)
+        buffer.put("WAVE".toByteArray(Charsets.US_ASCII))
+        buffer.put("fmt ".toByteArray(Charsets.US_ASCII))
+        buffer.putInt(16)
+        buffer.putShort(1) // PCM
+        buffer.putShort(1) // mono
+        buffer.putInt(sampleRate)
+        buffer.putInt(sampleRate * 2) // byte rate = sample rate * block align
+        buffer.putShort(2) // block align = channels * bits / 8
+        buffer.putShort(16) // bits per sample
+        buffer.put("data".toByteArray(Charsets.US_ASCII))
+        buffer.putInt(dataSize)
+        for (sample in samples) buffer.putShort(sample)
+        return buffer.array()
+    }
+
     fun fromWav(bytes: ByteArray): ShortArray {
         require(bytes.size > 44) { "WAV payload too small" }
         val buffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)

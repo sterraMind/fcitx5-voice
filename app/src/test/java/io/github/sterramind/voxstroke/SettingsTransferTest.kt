@@ -46,7 +46,7 @@ class SettingsTransferTest {
     fun parseToleratesMissingOptionalFields() {
         val parsed = SettingsTransfer.parse("""{"asr":{"language":"en"}}""")
         assertEquals(RecognitionLanguage.ENGLISH, parsed.asr.language)
-        assertEquals(PunctuationMode.KEEP, parsed.asr.punctuationMode)
+        assertEquals(PunctuationMode.SMART, parsed.asr.punctuationMode)
         assertEquals(AudioSourceMode.VOICE_RECOGNITION, parsed.asr.audioSource)
         assertTrue(parsed.asr.echoCancellation)
         assertTrue(parsed.asr.correctionRules.isEmpty())

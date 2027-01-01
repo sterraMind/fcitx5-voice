@@ -79,8 +79,8 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var modelMarketContainer: View
     private var installedModels: List<CatalogModel> = emptyList()
     private var correctionRules: List<CorrectionRule> = emptyList()
-    // The punctuation-mode spinner offers KEEP/SMART/AUTO; OFF is derived from the master switch.
-    private var lastPunctuationMode: PunctuationMode = PunctuationMode.KEEP
+    // The punctuation-mode spinner offers SMART/AUTO/KEEP; OFF is derived from the master switch.
+    private var lastPunctuationMode: PunctuationMode = PunctuationMode.SMART
     private val microphonePermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { renderPermissionState() }
@@ -327,9 +327,9 @@ class SettingsActivity : AppCompatActivity() {
         )
         punctuationModeSpinner.setLabels(
             listOf(
-                getString(R.string.punctuation_mode_keep),
                 getString(R.string.punctuation_mode_smart),
                 getString(R.string.punctuation_mode_auto),
+                getString(R.string.punctuation_mode_keep),
             )
         )
         audioSourceSpinner.setLabels(
@@ -359,12 +359,14 @@ class SettingsActivity : AppCompatActivity() {
         }
         punctuationModeSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                lastPunctuationMode = PUNCTUATION_MODES.getOrElse(position) { PunctuationMode.KEEP }
+                lastPunctuationMode = PUNCTUATION_MODES.getOrElse(position) { PunctuationMode.SMART }
             }
 
             override fun onNothingSelected(parent: AdapterView<*>?) = Unit
         }
         punctuationSwitch.setOnCheckedChangeListener { _, checked ->
+            // The mode picker is only meaningful while the master switch is on.
+            punctuationModeSpinner.isEnabled = checked
             // Re-show the mode the user last picked when the master switch turns back on.
             if (checked) {
                 punctuationModeSpinner.setSelection(
@@ -419,12 +421,14 @@ class SettingsActivity : AppCompatActivity() {
     private fun showSettings(settings: AsrSettings) {
         languageSpinner.setSelection(RecognitionLanguage.entries.indexOf(settings.language))
         // The ITN switch is hidden: inverse text normalization follows the punctuation master switch.
-        // OFF is the default mode, so the master switch reflects the effective mode.
-        val punctuationEnabled = settings.effectivePunctuationMode != PunctuationMode.OFF
+        // The master switch is the single source for punctuation on/off; the mode picker is
+        // greyed out (but still visible) while it is off.
+        val punctuationEnabled = settings.usePunctuation
         itnSwitch.isChecked = punctuationEnabled
         punctuationSwitch.isChecked = punctuationEnabled
+        punctuationModeSpinner.isEnabled = punctuationEnabled
         lastPunctuationMode = settings.punctuationMode.takeIf { it != PunctuationMode.OFF }
-            ?: PunctuationMode.KEEP
+            ?: PunctuationMode.SMART
         punctuationModeSpinner.setSelection(
             PUNCTUATION_MODES.indexOf(lastPunctuationMode).coerceAtLeast(0)
         )
@@ -458,7 +462,8 @@ class SettingsActivity : AppCompatActivity() {
             usePunctuation = punctuationOn,
             useAutoCorrection = autoCorrectionSwitch.isChecked,
             correctionRules = correctionRules,
-            punctuationMode = if (punctuationOn) lastPunctuationMode else PunctuationMode.OFF,
+            // The stored mode never becomes "off": the master switch decides effective off.
+            punctuationMode = lastPunctuationMode,
             sentenceEndPeriod = sentenceEndPeriodSwitch.isChecked,
             capitalization = stored.capitalization,
             provider = PROVIDER_CODES.getOrNull(asrProviderSpinner.selectedItemPosition) ?: "cpu",
@@ -898,9 +903,9 @@ class SettingsActivity : AppCompatActivity() {
         private const val MIN_ASR_SERVER_PORT = 1024
         private const val MAX_ASR_SERVER_PORT = 65535
         private val PUNCTUATION_MODES = listOf(
-            PunctuationMode.KEEP,
             PunctuationMode.SMART,
             PunctuationMode.AUTO,
+            PunctuationMode.KEEP,
         )
         private val PROVIDER_CODES = listOf("cpu", "qnn", "nnapi")
         private val AUDIO_SOURCE_MODES = listOf(

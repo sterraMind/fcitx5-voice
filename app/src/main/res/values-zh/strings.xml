@@ -21,7 +21,7 @@
     <string name="model_import_success">已导入模型：%1$s</string>
     <string name="model_import_failed">导入失败：%1$s</string>
     <string name="use_punctuation">标点与文本规范化</string>
-    <string name="use_punctuation_description">自动添加标点，并把口述数字转换为书写形式</string>
+    <string name="use_punctuation_description">识别结果自动加标点，加标点的方式在高级设置里选</string>
     <string name="use_auto_correction">自动纠错</string>
     <string name="use_auto_correction_description">整理中英文空格并应用自定义替换规则</string>
     <string name="edit_correction_rules">替换规则</string>
@@ -151,10 +151,10 @@
     <string name="provider_qnn">高通 NPU（QNN）</string>
     <string name="provider_nnapi">NNAPI</string>
     <string name="punctuation_mode">标点模式</string>
-    <string name="punctuation_mode_description">识别文本的标点处理方式：保留模型标点不会额外补句号；智能或原样会调用标点模型；关闭会去掉标点。</string>
-    <string name="punctuation_mode_keep">保留模型原有标点（默认）</string>
-    <string name="punctuation_mode_smart">智能标点（调用标点模型）</string>
-    <string name="punctuation_mode_auto">模型输出原样</string>
+    <string name="punctuation_mode_description">识别文本的标点处理方式：智能或自动会调用标点模型；保留模型标点不会额外补句号。标点的总开关在通用页。</string>
+    <string name="punctuation_mode_keep">保留模型标点</string>
+    <string name="punctuation_mode_smart">智能标点（默认）</string>
+    <string name="punctuation_mode_auto">自动标点</string>
     <string name="sentence_end_period">完整句子加句号</string>
     <string name="sentence_end_period_description">仅在「智能标点」模式下生效；短语或没说完的话不会加句号。</string>
     <string name="debug_mode">调试记录</string>

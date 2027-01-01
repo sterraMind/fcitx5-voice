@@ -109,9 +109,24 @@ internal enum class PunctuationMode(val code: String) {
     OFF("off");
 
     companion object {
+        // Unknown or missing codes fall back to SMART: "off" lives only in the master switch now.
         fun fromCode(code: String?): PunctuationMode =
-            entries.firstOrNull { it.code == code } ?: KEEP
+            entries.firstOrNull { it.code == code } ?: SMART
     }
+}
+
+/**
+ * punctuation-single-source: older builds stored "off" inside punctuation_mode. The stored value
+ * must never be "off" anymore — the master switch (use_punctuation) is the single on/off source.
+ * Reading settings migrates a stored "off" into (switch off, smart) and persists it once.
+ */
+internal object PunctuationSettingsMigration {
+    fun migrate(usePunctuation: Boolean, punctuationModeCode: String?): Pair<Boolean, String> =
+        if (punctuationModeCode == PunctuationMode.OFF.code) {
+            false to PunctuationMode.SMART.code
+        } else {
+            usePunctuation to (punctuationModeCode ?: PunctuationMode.SMART.code)
+        }
 }
 
 internal enum class CapitalizationMode(val code: String) {
@@ -181,7 +196,7 @@ internal data class AsrSettings(
     val usePunctuation: Boolean = true,
     val useAutoCorrection: Boolean = true,
     val correctionRules: List<CorrectionRule> = emptyList(),
-    val punctuationMode: PunctuationMode = PunctuationMode.KEEP,
+    val punctuationMode: PunctuationMode = PunctuationMode.SMART,
     val sentenceEndPeriod: Boolean = false,
     val capitalization: CapitalizationMode = CapitalizationMode.AS_SPOKEN,
     val provider: String = "cpu",
@@ -209,7 +224,7 @@ internal data class AsrSettings(
             useAutoCorrection: Boolean = true,
             correctionRules: String? = "",
             memoryLexicon: String? = "",
-            punctuationModeCode: String? = PunctuationMode.KEEP.code,
+            punctuationModeCode: String? = PunctuationMode.SMART.code,
             sentenceEndPeriod: Boolean = false,
             capitalizationCode: String? = CapitalizationMode.AS_SPOKEN.code,
             provider: String? = "cpu",
@@ -265,29 +280,43 @@ internal class AppSettings(context: Context) {
         preferences.edit().putString(KEY_MODEL_RESIDENCY, residency.code).apply()
     }
 
-    fun load(): AsrSettings = AsrSettings.fromStoredValues(
-        languageCode = preferences.getString(KEY_LANGUAGE, RecognitionLanguage.AUTO.code),
-        useInverseTextNormalization = preferences.getBoolean(KEY_USE_ITN, true),
-        vadThreshold = preferences.getFloat(KEY_VAD_THRESHOLD, AsrSettings.DEFAULT_VAD_THRESHOLD),
-        vadMinSilenceSeconds = preferences.getFloat(
-            KEY_VAD_MIN_SILENCE_SECONDS,
-            AsrSettings.DEFAULT_VAD_MIN_SILENCE_SECONDS,
-        ),
-        modelId = preferences.getString(KEY_MODEL_ID, BundledModels.SENSE_VOICE.id),
-        usePunctuation = preferences.getBoolean(KEY_USE_PUNCTUATION, true),
-        useAutoCorrection = preferences.getBoolean(KEY_USE_AUTO_CORRECTION, true),
-        correctionRules = preferences.getString(KEY_CORRECTION_RULES, ""),
-        memoryLexicon = preferences.getString(KEY_MEMORY_LEXICON, ""),
-        punctuationModeCode = preferences.getString(KEY_PUNCTUATION_MODE, PunctuationMode.KEEP.code),
-        sentenceEndPeriod = preferences.getBoolean(KEY_SENTENCE_END_PERIOD, false),
-        capitalizationCode = preferences.getString(KEY_CAPITALIZATION, CapitalizationMode.AS_SPOKEN.code),
-        provider = preferences.getString(KEY_PROVIDER, "cpu"),
-        numThreads = preferences.getInt(KEY_NUM_THREADS, 2),
-        audioSourceCode = preferences.getString(KEY_AUDIO_SOURCE, AudioSourceMode.VOICE_RECOGNITION.code),
-        echoCancellation = preferences.getBoolean(KEY_ECHO_CANCELLATION, true),
-        debugModeEnabled = preferences.getBoolean(KEY_DEBUG_MODE, false),
-        debugSaveAudio = preferences.getBoolean(KEY_DEBUG_SAVE_AUDIO, true),
-    )
+    fun load(): AsrSettings {
+        val storedUsePunctuation = preferences.getBoolean(KEY_USE_PUNCTUATION, true)
+        val storedPunctuationModeCode =
+            preferences.getString(KEY_PUNCTUATION_MODE, PunctuationMode.SMART.code)
+        val (usePunctuation, punctuationModeCode) =
+            PunctuationSettingsMigration.migrate(storedUsePunctuation, storedPunctuationModeCode)
+        if (storedPunctuationModeCode == PunctuationMode.OFF.code) {
+            // Persist the migrated pair once; later loads take the normal path (no stored "off").
+            preferences.edit()
+                .putBoolean(KEY_USE_PUNCTUATION, usePunctuation)
+                .putString(KEY_PUNCTUATION_MODE, punctuationModeCode)
+                .commit()
+        }
+        return AsrSettings.fromStoredValues(
+            languageCode = preferences.getString(KEY_LANGUAGE, RecognitionLanguage.AUTO.code),
+            useInverseTextNormalization = preferences.getBoolean(KEY_USE_ITN, true),
+            vadThreshold = preferences.getFloat(KEY_VAD_THRESHOLD, AsrSettings.DEFAULT_VAD_THRESHOLD),
+            vadMinSilenceSeconds = preferences.getFloat(
+                KEY_VAD_MIN_SILENCE_SECONDS,
+                AsrSettings.DEFAULT_VAD_MIN_SILENCE_SECONDS,
+            ),
+            modelId = preferences.getString(KEY_MODEL_ID, BundledModels.SENSE_VOICE.id),
+            usePunctuation = usePunctuation,
+            useAutoCorrection = preferences.getBoolean(KEY_USE_AUTO_CORRECTION, true),
+            correctionRules = preferences.getString(KEY_CORRECTION_RULES, ""),
+            memoryLexicon = preferences.getString(KEY_MEMORY_LEXICON, ""),
+            punctuationModeCode = punctuationModeCode,
+            sentenceEndPeriod = preferences.getBoolean(KEY_SENTENCE_END_PERIOD, false),
+            capitalizationCode = preferences.getString(KEY_CAPITALIZATION, CapitalizationMode.AS_SPOKEN.code),
+            provider = preferences.getString(KEY_PROVIDER, "cpu"),
+            numThreads = preferences.getInt(KEY_NUM_THREADS, 2),
+            audioSourceCode = preferences.getString(KEY_AUDIO_SOURCE, AudioSourceMode.VOICE_RECOGNITION.code),
+            echoCancellation = preferences.getBoolean(KEY_ECHO_CANCELLATION, true),
+            debugModeEnabled = preferences.getBoolean(KEY_DEBUG_MODE, false),
+            debugSaveAudio = preferences.getBoolean(KEY_DEBUG_SAVE_AUDIO, true),
+        )
+    }
 
     fun loadLlmSettings(): LlmSettings = LlmSettings(
         enabled = preferences.getBoolean(KEY_LLM_ENABLED, false),

@@ -21,7 +21,7 @@
     <string name="model_import_success">Imported model: %1$s</string>
     <string name="model_import_failed">Import failed: %1$s</string>
     <string name="use_punctuation">Punctuation &amp; text formatting</string>
-    <string name="use_punctuation_description">Adds punctuation and converts spoken numbers into written form</string>
+    <string name="use_punctuation_description">Adds punctuation to recognized text; choose how in Advanced settings</string>
     <string name="use_auto_correction">Automatic correction</string>
     <string name="use_auto_correction_description">Apply spacing cleanup and your custom replacement rules</string>
     <string name="edit_correction_rules">Replacement rules</string>
@@ -151,10 +151,10 @@
     <string name="provider_qnn">Qualcomm NPU (QNN)</string>
     <string name="provider_nnapi">NNAPI</string>
     <string name="punctuation_mode">Punctuation mode</string>
-    <string name="punctuation_mode_description">How recognized text gets punctuation. Keep preserves model punctuation and never adds a trailing period; Smart/Auto use the punctuation model; Off removes punctuation.</string>
-    <string name="punctuation_mode_keep">Keep model punctuation (default)</string>
-    <string name="punctuation_mode_smart">Smart punctuation (uses punctuation model)</string>
-    <string name="punctuation_mode_auto">Model output as-is</string>
+    <string name="punctuation_mode_description">How recognized text gets punctuation. Smart/Auto use the punctuation model; Keep preserves model punctuation and never adds a trailing period. The master switch is on the general page.</string>
+    <string name="punctuation_mode_keep">Keep model punctuation</string>
+    <string name="punctuation_mode_smart">Smart punctuation (default)</string>
+    <string name="punctuation_mode_auto">Automatic punctuation</string>
     <string name="sentence_end_period">Add period to complete sentences</string>
     <string name="sentence_end_period_description">Only applies in Smart punctuation mode; short phrases never get a period.</string>
     <string name="debug_mode">Debug logging</string>

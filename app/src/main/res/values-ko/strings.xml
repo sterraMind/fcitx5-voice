@@ -144,7 +144,6 @@
     <string name="market_license">라이선스: %1$s</string>
     <string name="voice_settings">설정</string>
     <string name="market_bundled">내장됨</string>
-    <string name="market_switch_current">현재 모델로 전환</string>
     <string name="asr_provider">추론 백엔드</string>
     <string name="asr_provider_description">NPU 추론은 실험적 기능이며, 지원되지 않으면 자동으로 CPU로 대체됩니다</string>
     <string name="provider_cpu">CPU(기본)</string>

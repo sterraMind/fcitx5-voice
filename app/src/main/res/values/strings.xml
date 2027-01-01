@@ -144,7 +144,6 @@
     <string name="market_license">License: %1$s</string>
     <string name="voice_settings">Settings</string>
     <string name="market_bundled">Built in</string>
-    <string name="market_switch_current">Switch to current model</string>
     <string name="asr_provider">Inference provider</string>
     <string name="asr_provider_description">NPU inference is experimental. Unsupported models fall back to CPU automatically</string>
     <string name="provider_cpu">CPU (default)</string>

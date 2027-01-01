@@ -144,7 +144,6 @@
     <string name="market_license">ライセンス：%1$s</string>
     <string name="voice_settings">設定</string>
     <string name="market_bundled">内蔵済み</string>
-    <string name="market_switch_current">現在のモデルに切り替える</string>
     <string name="asr_provider">推論バックエンド</string>
     <string name="asr_provider_description">NPU 推論は実験的な機能です。未対応のモデルは自動的に CPU へフォールバックします</string>
     <string name="provider_cpu">CPU（デフォルト）</string>

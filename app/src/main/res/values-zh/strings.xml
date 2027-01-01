@@ -204,6 +204,16 @@
     <string name="asr_server_token_regenerated">新令牌已保存，原有客户端需要更新。</string>
     <string name="asr_server_listen">监听地址</string>
     <string name="asr_server_listen_hint">http://%1$s:%2$d</string>
+    <string name="asr_server_bind_mode_auto">自动（Tailscale 优先）</string>
+    <string name="asr_server_bind_mode_all">所有接口（0.0.0.0）</string>
+    <string name="asr_server_bind_mode_custom">指定地址</string>
+    <string name="asr_server_bind_host_hint">IPv4 地址，如 192.168.1.23</string>
+    <string name="asr_server_local_addresses">本机地址</string>
+    <string name="asr_server_local_addresses_empty">未检测到 IPv4 地址</string>
+    <string name="asr_server_bind_host_invalid">请输入合法的 IPv4 地址，例如 192.168.1.23。</string>
+    <string name="asr_server_bind_error_empty">未填写监听地址，服务不会按这个设置启动。</string>
+    <string name="asr_server_bind_error_invalid">监听地址不是合法的 IPv4 地址。</string>
+    <string name="asr_server_bind_error_not_local">监听地址不在本机网络接口上，服务不会按这个设置启动。</string>
     <string name="asr_server_notification_title">本地 ASR 服务运行中</string>
     <string name="asr_server_notification_text">监听 %1$s:%2$d</string>
     <string name="asr_server_stop_action">停止服务</string>

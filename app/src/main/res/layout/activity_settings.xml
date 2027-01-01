@@ -665,9 +665,35 @@
                     android:layout_marginTop="20dp"
                     android:text="@string/asr_server_listen" />
 
+                <Spinner
+                    android:id="@+id/asr_server_bind_mode"
+                    style="@style/SettingsSpinner" />
+
+                <EditText
+                    android:id="@+id/asr_server_bind_host"
+                    style="@style/SettingsTextInput"
+                    android:hint="@string/asr_server_bind_host_hint"
+                    android:importantForAutofill="no"
+                    android:imeOptions="actionDone"
+                    android:inputType="textNoSuggestions"
+                    android:maxLength="15" />
+
+                <TextView
+                    style="@style/SettingsItemTitle"
+                    android:layout_marginTop="20dp"
+                    android:text="@string/asr_server_local_addresses" />
+
+                <LinearLayout
+                    android:id="@+id/asr_server_address_list"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:orientation="vertical" />
+
                 <TextView
                     android:id="@+id/asr_server_listen_value"
                     style="@style/SettingsItemDescription"
+                    android:layout_marginTop="12dp"
                     android:textIsSelectable="true"
                     android:textSize="14sp" />
 

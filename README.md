@@ -42,7 +42,7 @@ VoiceInputMethodService (lifecycle, UI, InputConnection)
 
 - **Audio**: 16 kHz, mono, signed PCM16. Recording has no fixed length limit; the no-segment fallback decodes only the latest 30 seconds.
 - **ASR**: Silero VAD probabilities every 512 samples drive a local endpoint state machine; each completed segment is decoded offline. Segments are committed after pauses (about 700 ms by default), not word by word. Supported families: `SENSE_VOICE`, `PARAFORMER`, `WHISPER`, `FUNASR_NANO`, `QWEN3_ASR`.
-- **Network**: recognition is 100% on-device. The `INTERNET` permission is used for model downloads the user starts in **Settings → Model Market** and for the optional **Cloud LLM refinement**, which sends the recognized text to the endpoint you configure. Audio is never uploaded.
+- **Network**: recognition is on-device by default. The `INTERNET` permission is used for model downloads the user starts in **Settings → Model Market**, for the optional **Cloud LLM refinement**, which sends the recognized text to the endpoint you configure, and for the optional **Remote speech service**, which uploads the captured audio as WAV to the OpenAI-compatible transcription endpoint you configure and inserts the returned text as-is. With the remote speech service off (the default), audio is never uploaded.
 - **ABI / Android**: `arm64-v8a` only; `minSdk 28`, `targetSdk 36`.
 
 See [docs/architecture.md](docs/architecture.md) for lifecycle and resource details.
@@ -173,8 +173,8 @@ Audio must be 16 kHz mono 16-bit PCM WAV; convert other input with `ffmpeg -i in
 
 ## Offline guarantee
 
-- `INTERNET` is used for user-initiated model market downloads and, if you turn on Cloud LLM refinement, for sending recognized text to the endpoint you configure. Audio is never uploaded.
-- No telemetry, cloud ASR, or background network access exists.
+- `INTERNET` is used for user-initiated model market downloads and, if you turn them on, for the optional remote speech service (uploads captured audio as WAV to the endpoint you configure) and Cloud LLM refinement (sends recognized text to the endpoint you configure). With both off (the default), audio is never uploaded.
+- No telemetry or background network access exists. Remote speech service recognition and cloud LLM refinement stay inactive until you turn them on.
 - Audio stays in bounded in-memory VAD and 30-second fallback buffers and is discarded after recognition, unless the user enables debug recording.
 - Debug recordings are stored only in app-private storage (`filesDir/debug_recordings/`), off by default, and never uploaded.
 - Transcripts are committed to the active Android `InputConnection`; with Cloud LLM refinement on, the recognized text is also sent to the endpoint you configure.

@@ -173,6 +173,14 @@ class VoiceInputMethodService : InputMethodService() {
     private var lastModelSwitchMs: Long = -1L
     @Volatile
     private var llmProvider: LLMProvider? = null
+    /** 上次记录 REMOTE_ASR_ENABLED 的端点（host:port）；避免重复刷屏。 */
+    @Volatile
+    private var lastRemoteAsrEndpoint: String? = null
+    /** 远程模式的会话级音频缓冲：录音期间累积 PCM16 样本，只在内存中。 */
+    private var remoteAudioBuffer: RemoteAudioBuffer? = null
+    /** 远程模式的录音代次；上传结果回填前校验，防止串写到新的输入框。 */
+    @Volatile
+    private var remoteUploadGeneration = 0L
 
     private fun refineWithLlm(text: String): String {
         val provider = llmProvider ?: return text
@@ -191,8 +199,35 @@ class VoiceInputMethodService : InputMethodService() {
             .getSharedPreferences(AppSettings.PREFERENCES_NAME, Context.MODE_PRIVATE)
             .registerOnSharedPreferenceChangeListener(settingsPrefsListener)
         Log.i(TAG, "IME_CREATED")
-        initializeAsr(trigger = "process_start")
+        if (remoteAsrMode()) {
+            // 远程模式：不加载任何本地 ASR 模型（openspec remote-asr-service）。
+            logRemoteAsrEnabled()
+        } else {
+            initializeAsr(trigger = "process_start")
+        }
     }
+
+    /** 远程模式判定：开关开启即远程，非法地址也不做本地回退（错误在请求阶段提示）。 */
+    private fun remoteAsrMode(): Boolean =
+        VoiceAsrMode.decide(AppSettings(this).loadRemoteAsrSettings().enabled) == VoiceAsrMode.REMOTE_SERVICE
+
+    /** 远程模式生效时记录一次端点（host:port，不含路径）；端点变更后再次记录。 */
+    private fun logRemoteAsrEnabled() {
+        val settings = AppSettings(this).loadRemoteAsrSettings()
+        val endpoint = try {
+            VoiceAsrMode.endpointOf(settings.baseUrl)
+        } catch (error: IllegalArgumentException) {
+            null
+        }
+        val hostPort = endpoint?.let { "${it.host}:${if (it.port == -1) defaultPortOf(it.protocol) else it.port}" }
+            ?: "unset"
+        if (hostPort != lastRemoteAsrEndpoint) {
+            lastRemoteAsrEndpoint = hostPort
+            Log.i(TAG, "REMOTE_ASR_ENABLED host=$hostPort")
+        }
+    }
+
+    private fun defaultPortOf(protocol: String): Int = if (protocol == "https") 443 else 80
 
     override fun onCreateInputView(): View = inflateInputView()
 
@@ -400,6 +435,16 @@ class VoiceInputMethodService : InputMethodService() {
     }
 
     private fun beginRecording(): Boolean {
+        if (remoteAsrMode()) {
+            // 远程模式：本地引擎状态不参与判定，麦克风权限与录音器状态照常校验。
+            if (!hasMicrophonePermission()) {
+                openPermissionActivity()
+                return false
+            }
+            if (recorder().state !in setOf(AudioRecorderState.IDLE, AudioRecorderState.ERROR)) return false
+            startRecording()
+            return true
+        }
         if (!asrReady) {
             if (!asrInitializing) initializeAsr(trigger = "panel_open")
             return false
@@ -510,6 +555,10 @@ class VoiceInputMethodService : InputMethodService() {
     }
 
     private fun startRecording() {
+        if (remoteAsrMode()) {
+            startRemoteRecording()
+            return
+        }
         val engine = asrEngine ?: return
         // 识别开始：取消空闲排程，防止识别过程中引擎被释放。
         engineResidency.acquire(OWNER_IME)
@@ -560,6 +609,125 @@ class VoiceInputMethodService : InputMethodService() {
         }
     }
 
+    /**
+     * 远程模式的录音：样本只累积到内存缓冲（openspec remote-asr-service），
+     * 不做本地 VAD 分段与推理；停止后在 [finishRemoteRecognition] 单次上传。
+     */
+    private fun startRemoteRecording() {
+        val generation = ++recordingGeneration
+        capturedSamples = 0
+        recognizedSegments = 0
+        committedSegments = 0
+        recordingSessionActive = true
+        recognizeWhenStopped = true
+        recordingCancelled = false
+        recordingStartedAtMs = System.currentTimeMillis()
+        val settings = loadedAsrSettings ?: AppSettings(this).load()
+        debugRecorder = if (settings.debugModeEnabled) DebugRecorder(applicationContext, settings) else null
+        // 远程模式的服务端按它自己的设置处理标点与替换规则，返回文本原样上屏，不做本地润色。
+        llmProvider = null
+        val buffer = RemoteAudioBuffer(maxSamples = RemoteAudioBuffer.maxSamplesForWavLimit(RemoteAsrClient.MAX_AUDIO_BYTES))
+        remoteAudioBuffer = buffer
+        Log.i(TAG, "RECORD_START sampleRate=$SAMPLE_RATE channel=mono encoding=pcm16 mode=remote")
+        recorder().start { samples ->
+            capturedSamples += samples.size
+            debugRecorder?.appendAudio(samples)
+            buffer.append(samples)
+            val audioLevels = pcmAudioLevels(samples)
+            postToMain {
+                if (inputViewActive && recorder().state == AudioRecorderState.RECORDING && viewsInitialized()) {
+                    voiceWaveView.setAudioLevels(audioLevels)
+                }
+            }
+        }
+    }
+
+    /**
+     * 远程模式识别：整段音频编码为 WAV 后上传到云端接口，返回文本原样上屏。
+     * 失败在状态行提示，不回退本地模型，不上屏任何文本。
+     */
+    private fun finishRemoteRecognition() {
+        val buffer = remoteAudioBuffer
+        remoteAudioBuffer = null
+        val generation = recordingGeneration
+        val recognitionInputSession = inputSession
+        val overflow = buffer?.isOverflowed() ?: false
+        val samples = buffer?.takeIfComplete()
+        if (samples == null) {
+            if (!overflow) {
+                // 没有录到音频：与本地模式的空结果一致。
+                Log.i(TAG, "REMOTE_ASR_FAILED reason=empty_audio")
+                voiceState = VoiceState.RESULT
+                showStatus(text(R.string.status_empty_result), text(R.string.status_empty_result_hint))
+                setMicrophoneAppearance(recording = false, enabled = true)
+            } else {
+                Log.i(TAG, "REMOTE_ASR_FAILED reason=audio_too_large")
+                voiceState = VoiceState.ERROR
+                showStatus(
+                    text(R.string.status_remote_asr_failed),
+                    text(R.string.status_remote_error_audio_too_large),
+                )
+                setMicrophoneAppearance(recording = false, enabled = true)
+            }
+            return
+        }
+        voiceState = VoiceState.PROCESSING
+        showStatus(text(R.string.status_remote_processing), busy = true)
+        setMicrophoneAppearance(recording = false, enabled = false)
+        val settings = AppSettings(this).loadRemoteAsrSettings()
+        asrExecutor.execute {
+            try {
+                val client = RemoteAsrClient(settings.baseUrl, settings.token)
+                val wavBytes = PcmWav.encodeWav(samples)
+                Log.i(TAG, "REMOTE_ASR_REQUEST bytes=${wavBytes.size}")
+                val startedAtNanos = System.nanoTime()
+                val responseText = client.transcribe(wavBytes)
+                val elapsedMs = (System.nanoTime() - startedAtNanos) / 1_000_000
+                Log.i(TAG, "REMOTE_ASR_DONE http=200 ms=$elapsedMs")
+                postToMain {
+                    if (generation != recordingGeneration) return@postToMain
+                    debugRecorder?.recordSegment(responseText, responseText)
+                    val recorder = debugRecorder
+                    debugRecorder = null
+                    recorder?.finish((System.currentTimeMillis() - recordingStartedAtMs).coerceAtLeast(0L))
+                    commitSegment(responseText, recognitionInputSession, generation)
+                    if (committedSegments == recognizedSegments) renderIdleState()
+                    setMicrophoneAppearance(recording = false, enabled = true)
+                }
+            } catch (error: RemoteAsrException) {
+                onRemoteAsrFailure(error, generation)
+            } catch (error: Throwable) {
+                onRemoteAsrFailure(RemoteAsrException(RemoteAsrFailure.NETWORK_ERROR, error), generation)
+            }
+        }
+    }
+
+    /** 远程识别失败：只记日志并在状态行提示原因；不提交文本、不回退本地模型。 */
+    private fun onRemoteAsrFailure(error: RemoteAsrException, generation: Long) {
+        val httpPart = error.httpCode?.let { " http=$it" }.orEmpty()
+        Log.i(TAG, "REMOTE_ASR_FAILED reason=${error.reason.code}$httpPart")
+        postToMain {
+            if (generation != recordingGeneration) return@postToMain
+            voiceState = VoiceState.ERROR
+            showStatus(
+                text(R.string.status_remote_asr_failed),
+                text(R.string.status_remote_asr_failed_hint, remoteFailureHint(error.reason)),
+            )
+            setMicrophoneAppearance(recording = false, enabled = true)
+        }
+    }
+
+    /** 失败原因 → 状态行提示文案；映射保持稳定，便于用户对照服务端配置。 */
+    private fun remoteFailureHint(reason: RemoteAsrFailure): Int = when (reason) {
+        RemoteAsrFailure.AUTH_REJECTED -> R.string.status_remote_error_auth
+        RemoteAsrFailure.NETWORK_ERROR, RemoteAsrFailure.TIMEOUT -> R.string.status_remote_error_network
+        RemoteAsrFailure.SERVER_REJECTED, RemoteAsrFailure.SERVER_ERROR, RemoteAsrFailure.BAD_REQUEST ->
+            R.string.status_remote_error_server
+        RemoteAsrFailure.INVALID_URL, RemoteAsrFailure.INVALID_RESPONSE -> R.string.status_remote_error_config
+        RemoteAsrFailure.AUDIO_TOO_LARGE -> R.string.status_remote_error_audio_too_large
+        RemoteAsrFailure.EMPTY_AUDIO -> R.string.status_empty_result_hint
+    }
+
     private fun onRecorderStateChanged(state: AudioRecorderState) {
         if (!::statusView.isInitialized) return
         when (state) {
@@ -570,8 +738,13 @@ class VoiceInputMethodService : InputMethodService() {
                     Log.i(TAG, "RECORD_STOP durationMs=$elapsedMs samples=$capturedSamples")
                     if (recognizeWhenStopped) {
                         recognizeWhenStopped = false
-                        finishRecognition()
+                        if (remoteAsrMode()) {
+                            finishRemoteRecognition()
+                        } else {
+                            finishRecognition()
+                        }
                     } else {
+                        remoteAudioBuffer?.clear()
                         debugRecorder = null
                         resetAsr()
                         if (recordingCancelled) {
@@ -668,6 +841,7 @@ class VoiceInputMethodService : InputMethodService() {
         recognizeWhenStopped = false
         recordingCancelled = true
         recordingGeneration++
+        remoteAudioBuffer?.clear()
         Log.i(TAG, "RECORD_CANCEL")
         recorder().stop()
     }
@@ -693,6 +867,13 @@ class VoiceInputMethodService : InputMethodService() {
         settings: AsrSettings = AppSettings(this).load(),
         trigger: String = "init",
     ) {
+        // 远程模式下不加载、不预热任何本地 ASR 模型（openspec remote-asr-service）。
+        if (remoteAsrMode()) {
+            // 仅同步设置快照（调试开关等），不触碰任何本地模型状态。
+            loadedAsrSettings = settings
+            logRemoteAsrEnabled()
+            return
+        }
         val generation = ++asrInitializationGeneration
         loadedAsrSettings = settings
         asrInitializing = true
@@ -731,6 +912,8 @@ class VoiceInputMethodService : InputMethodService() {
      * 已就绪或缓存值仍被活跃引擎持有（重建会释放它）时跳过；构建失败只记日志。
      */
     private fun prewarmAsr(trigger: String, settings: AsrSettings = AppSettings(this).load()) {
+        // 远程模式下跳过预热，不产生 WARM_* 日志（openspec remote-asr-service）。
+        if (remoteAsrMode()) return
         executeAsr {
             try {
                 val entry = engineCache.get(settings.modelId)
@@ -819,6 +1002,10 @@ class VoiceInputMethodService : InputMethodService() {
     }
 
     private fun finishRecognition() {
+        if (remoteAsrMode()) {
+            finishRemoteRecognition()
+            return
+        }
         val engine = asrEngine
         if (engine == null) {
             voiceState = VoiceState.ERROR

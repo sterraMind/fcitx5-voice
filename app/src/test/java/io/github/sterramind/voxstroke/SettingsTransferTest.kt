@@ -34,12 +34,18 @@ class SettingsTransferTest {
             apiKey = "sk-test",
             model = "gpt-4o-mini",
         )
-        val json = SettingsTransfer.exportToJson(asr, UiTheme.DARK, UiLanguage.CHINESE, llm)
+        val remote = RemoteAsrSettings(
+            enabled = true,
+            baseUrl = "http://100.64.0.8:8765",
+            token = "tailnet-token",
+        )
+        val json = SettingsTransfer.exportToJson(asr, UiTheme.DARK, UiLanguage.CHINESE, llm, remote)
         val parsed = SettingsTransfer.parse(json)
         assertEquals(asr, parsed.asr)
         assertEquals(UiTheme.DARK, parsed.uiTheme)
         assertEquals(UiLanguage.CHINESE, parsed.uiLanguage)
         assertEquals(llm, parsed.llm)
+        assertEquals(remote, parsed.remote)
     }
 
     @Test
@@ -51,6 +57,7 @@ class SettingsTransferTest {
         assertTrue(parsed.asr.echoCancellation)
         assertTrue(parsed.asr.correctionRules.isEmpty())
         assertEquals(LlmSettings(), parsed.llm)
+        assertEquals(RemoteAsrSettings(), parsed.remote)
         assertEquals(UiTheme.SYSTEM, parsed.uiTheme)
     }
 

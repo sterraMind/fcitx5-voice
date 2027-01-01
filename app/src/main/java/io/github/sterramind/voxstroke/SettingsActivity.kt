@@ -64,9 +64,15 @@ class SettingsActivity : AppCompatActivity(), ModelMarketFragment.Host {
     private lateinit var asrServerBindMode: Spinner
     private lateinit var asrServerBindHost: EditText
     private lateinit var asrServerAddressList: LinearLayout
+    private lateinit var remoteAsrSwitch: MaterialSwitch
+    private lateinit var remoteAsrBaseUrl: EditText
+    private lateinit var remoteAsrToken: EditText
 
     /** 为 true 时表示开关正在被代码同步，监听器不应据此启动或停止服务。 */
     private var syncingAsrServerSwitch = false
+
+    /** 为 true 时表示远程开关正在被代码同步（警告弹窗取消后的回弹），监听器不应再弹警告。 */
+    private var remoteAsrSyncingSwitch = false
     private lateinit var asrServerPort: EditText
     private lateinit var asrServerTokenValue: TextView
     private lateinit var asrServerListenValue: TextView
@@ -123,6 +129,7 @@ class SettingsActivity : AppCompatActivity(), ModelMarketFragment.Host {
             SettingsTransfer.apply(this, exported)
             showSettings(exported.asr)
             showLlmSettings(exported.llm)
+            showRemoteAsrSettings(exported.remote)
             Toast.makeText(this, R.string.settings_imported, Toast.LENGTH_SHORT).show()
         } catch (error: Throwable) {
             Log.w(TAG, "SETTINGS_IMPORT_FAILED", error)
@@ -176,10 +183,13 @@ class SettingsActivity : AppCompatActivity(), ModelMarketFragment.Host {
         showSettings(settingsStore.load())
         showLlmSettings(settingsStore.loadLlmSettings())
         bindAsrServerControls()
+        bindRemoteAsrControls()
         refreshModels()
         findViewById<Button>(R.id.reset_defaults).setOnClickListener {
             showSettings(AsrSettings.DEFAULT)
             showLlmSettings(LlmSettings())
+            showRemoteAsrSettings(RemoteAsrSettings())
+            settingsStore.saveRemoteAsrSettings(RemoteAsrSettings())
             settingsStore.saveModelResidency(ModelResidency.RESIDENT)
             modelResidencySpinner.setSelection(ModelResidency.RESIDENT.ordinal)
             applyUiPreferences(UiLanguage.SYSTEM, UiTheme.SYSTEM)
@@ -231,6 +241,8 @@ class SettingsActivity : AppCompatActivity(), ModelMarketFragment.Host {
     override fun onPause() {
         settingsStore.save(readSettings())
         settingsStore.saveLlmSettings(readLlmSettings())
+        // 远程开关的启用状态只在用户确认警告后写入设置；这里只补交地址与令牌的编辑结果。
+        settingsStore.saveRemoteAsrSettings(readRemoteAsrSettings())
         // 开关上的开启状态可能已经过期（服务刚被通知栏的「停止服务」停掉），过期的开启状态不能写回设置。
         val asrServer = readAsrServerSettings()
         settingsStore.saveAsrServerSettings(
@@ -269,6 +281,9 @@ class SettingsActivity : AppCompatActivity(), ModelMarketFragment.Host {
         asrServerBindMode = findViewById(R.id.asr_server_bind_mode)
         asrServerBindHost = findViewById(R.id.asr_server_bind_host)
         asrServerAddressList = findViewById(R.id.asr_server_address_list)
+        remoteAsrSwitch = findViewById(R.id.remote_asr_enabled)
+        remoteAsrBaseUrl = findViewById(R.id.remote_asr_base_url)
+        remoteAsrToken = findViewById(R.id.remote_asr_token)
         asrServerTokenValue = findViewById(R.id.asr_server_token_value)
         asrServerListenValue = findViewById(R.id.asr_server_listen_value)
         asrServerNotificationStatus = findViewById(R.id.asr_server_notification_status)
@@ -652,6 +667,61 @@ class SettingsActivity : AppCompatActivity(), ModelMarketFragment.Host {
         model = findViewById<EditText>(R.id.llm_model).text.toString().trim(),
     )
 
+    // ===== 远程语音服务（openspec remote-asr-service）=====
+
+    /** 恢复已保存的远程服务设置并挂开关监听；开关的启用状态以设置存储为准。 */
+    private fun bindRemoteAsrControls() {
+        showRemoteAsrSettings(settingsStore.loadRemoteAsrSettings())
+        remoteAsrSwitch.setOnCheckedChangeListener { _, checked ->
+            if (remoteAsrSyncingSwitch) return@setOnCheckedChangeListener
+            if (checked) {
+                showRemoteAsrWarningDialog()
+            } else {
+                // 关闭开关不需要警告，直接落盘。
+                settingsStore.saveRemoteAsrSettings(settingsStore.loadRemoteAsrSettings().copy(enabled = false))
+            }
+        }
+    }
+
+    /** 云端传输警告：点「确认」才启用；点「取消」或关闭弹窗都保持关闭并回弹开关。 */
+    private fun showRemoteAsrWarningDialog() {
+        val revertSwitch = {
+            remoteAsrSyncingSwitch = true
+            try {
+                remoteAsrSwitch.isChecked = false
+            } finally {
+                remoteAsrSyncingSwitch = false
+            }
+        }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.remote_asr_warning_title)
+            .setMessage(R.string.remote_asr_warning_message)
+            .setPositiveButton(R.string.remote_asr_warning_confirm) { _, _ ->
+                settingsStore.saveRemoteAsrSettings(settingsStore.loadRemoteAsrSettings().copy(enabled = true))
+            }
+            .setNegativeButton(R.string.remote_asr_warning_cancel) { _, _ -> revertSwitch() }
+            .setOnCancelListener { revertSwitch() }
+            .show()
+    }
+
+    private fun showRemoteAsrSettings(settings: RemoteAsrSettings) {
+        remoteAsrSyncingSwitch = true
+        try {
+            remoteAsrSwitch.isChecked = settings.enabled
+        } finally {
+            remoteAsrSyncingSwitch = false
+        }
+        remoteAsrBaseUrl.setText(settings.baseUrl)
+        remoteAsrToken.setText(settings.token)
+    }
+
+    /** 启用状态以设置存储为准（警告确认后才写入），地址与令牌取当前编辑框内容。 */
+    private fun readRemoteAsrSettings(): RemoteAsrSettings = RemoteAsrSettings(
+        enabled = settingsStore.loadRemoteAsrSettings().enabled,
+        baseUrl = remoteAsrBaseUrl.text.toString().trim(),
+        token = remoteAsrToken.text.toString().trim(),
+    )
+
     // ===== 本地 ASR 服务（openspec phone-asr-http-server）=====
 
     /** 监听地址与 token 在界面上是只读展示值，开关与端口可编辑。 */
@@ -980,6 +1050,7 @@ class SettingsActivity : AppCompatActivity(), ModelMarketFragment.Host {
         uiTheme = settingsStore.loadUiTheme(),
         uiLanguage = currentUiLanguage(this),
         llm = readLlmSettings(),
+        remote = readRemoteAsrSettings(),
     )
 
     // AppCompat recreates the activity itself when either the locales or the night mode change.

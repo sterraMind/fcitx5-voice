@@ -631,6 +631,46 @@
 
                 <TextView
                     style="@style/SettingsSectionTitle.First"
+                    android:text="@string/remote_asr_section" />
+
+                <TextView
+                    style="@style/SettingsItemDescription"
+                    android:text="@string/remote_asr_enabled_description" />
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/remote_asr_enabled"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:minHeight="48dp"
+                    android:text="@string/remote_asr_enabled"
+                    android:textColor="@color/voice_text_primary"
+                    android:textSize="16sp" />
+
+                <!-- Text fields must not reuse SettingsSpinner: that background draws a dropdown arrow. -->
+                <EditText
+                    android:id="@+id/remote_asr_base_url"
+                    style="@style/SettingsTextInput"
+                    android:layout_marginTop="12dp"
+                    android:hint="@string/remote_asr_base_url_hint"
+                    android:imeOptions="actionNext"
+                    android:inputType="textUri" />
+
+                <EditText
+                    android:id="@+id/remote_asr_token"
+                    style="@style/SettingsTextInput"
+                    android:layout_marginTop="12dp"
+                    android:layout_marginBottom="4dp"
+                    android:hint="@string/remote_asr_token_hint"
+                    android:imeOptions="actionDone"
+                    android:importantForAutofill="no"
+                    android:inputType="textPassword" />
+            </LinearLayout>
+
+            <LinearLayout style="@style/SettingsCard">
+
+                <TextView
+                    style="@style/SettingsSectionTitle.First"
                     android:text="@string/asr_server_section" />
 
                 <TextView

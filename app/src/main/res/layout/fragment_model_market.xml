@@ -36,16 +36,95 @@
             android:textSize="15sp" />
 
         <TextView
-            android:id="@+id/market_empty"
+            android:id="@+id/market_status"
             style="@style/SettingsItemDescription"
-            android:layout_marginTop="16dp"
-            android:text="@string/model_market_empty"
+            android:layout_marginTop="12dp"
             android:visibility="gone" />
+
+        <LinearLayout
+            android:id="@+id/market_error_group"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/market_error_title"
+                style="@style/SettingsItemTitle"
+                android:text="@string/market_catalog_error_no_catalog" />
+
+            <TextView
+                android:id="@+id/market_error_detail"
+                style="@style/SettingsItemDescription"
+                android:layout_marginTop="6dp"
+                android:text="@string/market_catalog_error_no_catalog_detail" />
+
+            <Button
+                android:id="@+id/market_retry"
+                style="@style/SettingsPrimaryButton"
+                android:layout_marginTop="12dp"
+                android:text="@string/market_catalog_retry" />
+        </LinearLayout>
+
+        <Button
+            android:id="@+id/market_refresh"
+            style="@style/SettingsSecondaryButton"
+            android:layout_marginTop="16dp"
+            android:text="@string/market_catalog_refresh" />
 
         <LinearLayout
             android:id="@+id/market_list"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical" />
+
+        <LinearLayout
+            android:id="@+id/market_catalog_source_group"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="32dp"
+            android:orientation="vertical">
+
+            <TextView
+                style="@style/SettingsSectionTitle"
+                android:text="@string/market_catalog_source_title" />
+
+            <TextView
+                style="@style/SettingsItemDescription"
+                android:layout_marginTop="8dp"
+                android:text="@string/market_catalog_source_description" />
+
+            <EditText
+                android:id="@+id/market_catalog_url_input"
+                style="@style/SettingsTextInput"
+                android:layout_marginTop="12dp"
+                android:hint="@string/market_catalog_source_hint"
+                android:imeOptions="actionDone"
+                android:inputType="textUri"
+                android:maxLines="1" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/market_catalog_source_apply"
+                    style="@style/SettingsPrimaryButton"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:text="@string/market_catalog_source_apply" />
+
+                <Button
+                    android:id="@+id/market_catalog_source_reset"
+                    style="@style/SettingsSecondaryButton"
+                    android:layout_width="0dp"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:text="@string/market_catalog_source_reset" />
+            </LinearLayout>
+        </LinearLayout>
     </LinearLayout>
 </ScrollView>

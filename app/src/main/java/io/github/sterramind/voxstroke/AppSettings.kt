@@ -394,6 +394,13 @@ internal class AppSettings(context: Context) {
             .apply()
     }
 
+    /** 模型市场目录地址；空字符串表示使用内置默认地址。不影响识别器构建，不进 ASR_PREF_KEYS。 */
+    fun loadMarketCatalogUrl(): String = preferences.getString(KEY_MARKET_CATALOG_URL, "").orEmpty().trim()
+
+    fun saveMarketCatalogUrl(url: String) {
+        preferences.edit().putString(KEY_MARKET_CATALOG_URL, url.trim()).apply()
+    }
+
     /**
      * 读取服务 token；没有时生成一个 32 字节随机值并保存。
      * 用 commit 而不是 apply：紧接着服务就要用这个值校验请求。
@@ -474,6 +481,9 @@ internal class AppSettings(context: Context) {
         const val KEY_REMOTE_ASR_ENABLED = "remote_asr_enabled"
         const val KEY_REMOTE_ASR_BASE_URL = "remote_asr_base_url"
         const val KEY_REMOTE_ASR_TOKEN = "remote_asr_token"
+
+        /** 模型市场目录地址覆盖；空值表示使用 ModelMarketCatalog.DEFAULT_CATALOG_URL。 */
+        const val KEY_MARKET_CATALOG_URL = "market_catalog_url"
 
         /**
          * 影响识别器构建的偏好键（load() 读取的全部键）。

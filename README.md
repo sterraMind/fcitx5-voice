@@ -16,7 +16,7 @@ Current release: **0.4.1** (versionCode 12). Download the signed standalone APK 
 Compared with upstream Fcitx5 SenseVoice:
 
 - **Bundled original SenseVoiceSmall**: the 2024-07-17 multilingual INT8 checkpoint (zh, yue, en, ja, ko) replaces the Cantonese fine-tune, fixing uppercase-only English output and improving Chinese-English mixed speech. Punctuation uses the CT-Transformer zh-en INT8 model.
-- **Model market**: download models directly in the app with SHA-256 verification, resume, one-tap cancel, automatic retry, storage checks, and Material 3 confirmation dialogs. Also supports importing local ZIP model packages.
+- **Model market**: download models directly in the app with SHA-256 verification, resume, one-tap cancel, automatic retry, storage checks, and Material 3 confirmation dialogs. The downloadable-model list comes from a remote catalog (hosted at `catalog/models.json` in this repository by default, with remote updates and a local cache; a self-hosted mirror can be set in Settings). Also supports importing local ZIP model packages.
 - **Hardware acceleration options**: CPU, QNN, and NNAPI providers with automatic CPU fallback. Standard ONNX models stay on CPU unless a precompiled QNN context binary and QNN libraries are supplied; NNAPI is available but was slower than CPU in our benchmark (see [Known limitations](#known-limitations)).
 - **Text post-processing modes**: punctuation (`smart`, `auto`, `off`), capitalization (`as_spoken`, `sentence`, `lowercase`, `uppercase`), ITN, and user-defined `from=>to` auto-correction rules.
 - **Debug recording (off by default)**: optionally records the session audio, raw ASR text, and final text to app-private storage, with an in-app viewer to share or delete sessions. Nothing is uploaded.
@@ -173,7 +173,7 @@ Audio must be 16 kHz mono 16-bit PCM WAV; convert other input with `ffmpeg -i in
 
 ## Offline guarantee
 
-- `INTERNET` is used for user-initiated model market downloads and, if you turn on Cloud LLM refinement, for sending recognized text to the endpoint you configure. Audio is never uploaded.
+- `INTERNET` is used for user-initiated model market downloads and model-catalog fetches and, if you turn on Cloud LLM refinement, for sending recognized text to the endpoint you configure. Audio is never uploaded.
 - No telemetry, cloud ASR, or background network access exists.
 - Audio stays in bounded in-memory VAD and 30-second fallback buffers and is discarded after recognition, unless the user enables debug recording.
 - Debug recordings are stored only in app-private storage (`filesDir/debug_recordings/`), off by default, and never uploaded.

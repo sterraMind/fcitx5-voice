@@ -9,6 +9,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
@@ -18,20 +19,44 @@ import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
+import java.text.DateFormat
+import java.util.Date
+import java.util.Locale
 
 /**
- * Lists [ModelMarketCatalog.models] and installs them through [ModelDownloadManager].
- * Cards are inflated from item_market_model.xml into a plain LinearLayout so the page
- * does not depend on a RecyclerView. Lives inline as the settings screen's model-market
- * tab and is also hosted by [ModelMarketActivity] for the download notification entry point.
+ * Shows the model market: bundled entries from [ModelMarketCatalog] plus the downloadable
+ * entries from the remote catalog document. The catalog is fetched from
+ * [ModelMarketCatalog.DEFAULT_CATALOG_URL] (or a user configured mirror) through
+ * [ModelMarketCatalogRefresher]; the newest successful fetch is cached by
+ * [ModelMarketCatalogStore] and shown first (stale-while-revalidate). Cards are inflated
+ * from item_market_model.xml into a plain LinearLayout so the page does not depend on a
+ * RecyclerView. Lives inline as the settings screen's model-market tab and is also hosted
+ * by [ModelMarketActivity] for the download notification entry point.
  */
 class ModelMarketFragment : Fragment() {
     private lateinit var listContainer: LinearLayout
-    private lateinit var emptyView: TextView
+    private lateinit var statusView: TextView
+    private lateinit var errorGroup: LinearLayout
+    private lateinit var errorDetail: TextView
+    private lateinit var retryButton: Button
+    private lateinit var refreshButton: Button
+    private lateinit var urlInput: EditText
     private val cardViews = mutableMapOf<String, CardViews>()
     private val failures = mutableMapOf<String, String>()
+    private lateinit var catalogStore: ModelMarketCatalogStore
+    private lateinit var catalogRefresher: ModelMarketCatalogRefresher
+
+    /** Downloadable entries from the remote catalog, empty until the first fetch succeeds. */
+    private var catalogModels: List<MarketModel> = emptyList()
+
+    /** Fetch time of the cache currently displayed; null means no usable cache exists. */
+    private var cachedFetchedAtMs: Long? = null
+    private var refreshJob: Job? = null
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -40,7 +65,19 @@ class ModelMarketFragment : Fragment() {
     ): View {
         val view = inflater.inflate(R.layout.fragment_model_market, container, false)
         listContainer = view.findViewById(R.id.market_list)
-        emptyView = view.findViewById(R.id.market_empty)
+        statusView = view.findViewById(R.id.market_status)
+        errorGroup = view.findViewById(R.id.market_error_group)
+        errorDetail = view.findViewById(R.id.market_error_detail)
+        retryButton = view.findViewById(R.id.market_retry)
+        refreshButton = view.findViewById(R.id.market_refresh)
+        urlInput = view.findViewById(R.id.market_catalog_url_input)
+        catalogStore = ModelMarketCatalogStore(File(requireContext().filesDir, CATALOG_CACHE_DIR))
+        catalogRefresher = ModelMarketCatalogRefresher(ModelMarketCatalogFetcher(), catalogStore)
+        refreshButton.setOnClickListener { startCatalogRefresh() }
+        retryButton.setOnClickListener { startCatalogRefresh() }
+        view.findViewById<Button>(R.id.market_catalog_source_apply).setOnClickListener { applyCatalogUrlOverride() }
+        view.findViewById<Button>(R.id.market_catalog_source_reset).setOnClickListener { resetCatalogUrl() }
+        urlInput.setText(currentCatalogUrl())
         return view
     }
 
@@ -48,22 +85,154 @@ class ModelMarketFragment : Fragment() {
         super.onResume()
         // Re-render so installs, deletions and in-flight downloads show their current state.
         renderList()
+        startCatalogRefresh()
     }
 
     /** Hosts call this when the page becomes visible again; no-op until the view exists. */
     fun refreshIfShown() {
-        if (view != null) renderList()
+        if (view != null) {
+            renderList()
+            startCatalogRefresh()
+        }
     }
 
     private fun renderList() {
         listContainer.removeAllViews()
         cardViews.clear()
         // Bundled entries first: they ship inside the APK and answer the
-        // "自带模型没有出现在市场里" feedback.
-        val models = ModelMarketCatalog.bundled + ModelMarketCatalog.models
-        emptyView.visibility = if (models.isEmpty()) View.VISIBLE else View.GONE
+        // "自带模型没有出现在市场里" feedback. Remote entries follow; before the first
+        // successful fetch only bundled entries are shown.
+        val models = ModelMarketCatalog.bundled + catalogModels
         models.forEach { addCard(it) }
     }
+
+    /**
+     * 先旧后新：先把当前地址绑定的缓存渲染出来，再在后台抓取远程目录。
+     * 抓取进行中禁止重入；成功后替换列表并覆写缓存，失败时保留当前列表。
+     */
+    private fun startCatalogRefresh() {
+        if (refreshJob?.isActive == true) return
+        if (view == null) return
+        val url = currentCatalogUrl()
+        refreshJob = lifecycleScope.launch {
+            val cached = withContext(Dispatchers.IO) { loadCachedCatalog(url) }
+            if (!isActive || currentCatalogUrl() != url) return@launch
+            if (cached != null) {
+                catalogModels = cached.models
+                cachedFetchedAtMs = cached.fetchedAtEpochMs
+                renderList()
+                hideError()
+                showStatus(getString(R.string.market_catalog_status_cache, formatTimestamp(cached.fetchedAtEpochMs)))
+            } else {
+                cachedFetchedAtMs = null
+                showStatus(getString(R.string.market_catalog_status_updating))
+            }
+
+            setRefreshInProgress(true)
+            val result = withContext(Dispatchers.IO) { catalogRefresher.refresh(url, System.currentTimeMillis()) }
+            setRefreshInProgress(false)
+            if (!isActive || currentCatalogUrl() != url) return@launch
+            when (result) {
+                is ModelMarketCatalogRefresher.Result.Success -> {
+                    catalogModels = filterByAppVersion(result.models)
+                    renderList()
+                    hideError()
+                    showStatus(
+                        getString(
+                            R.string.market_catalog_status_updated,
+                            result.catalogVersion,
+                            result.updatedAt,
+                        ),
+                    )
+                    Log.i(TAG, "CATALOG_UPDATED version=${result.catalogVersion} entries=${result.models.size}")
+                    result.droppedEntryIds.forEach { Log.w(TAG, "CATALOG_ENTRY_DROPPED id=$it") }
+                }
+                is ModelMarketCatalogRefresher.Result.Rejected -> {
+                    Log.w(TAG, "CATALOG_REJECTED reason=${result.reason}")
+                    handleRefreshFailure(result.reason)
+                }
+                is ModelMarketCatalogRefresher.Result.Failed -> {
+                    Log.w(TAG, "CATALOG_FETCH_FAILED reason=${result.reason}")
+                    handleRefreshFailure(result.reason)
+                }
+            }
+        }
+    }
+
+    private fun handleRefreshFailure(reason: String) {
+        if (catalogModels.isEmpty() && cachedFetchedAtMs == null) {
+            // 没有可用的缓存：错误状态加重试按钮；可下载区保持为空，不回退到任何写死列表。
+            errorDetail.text = getString(R.string.market_catalog_error_no_catalog_detail, reason)
+            errorGroup.visibility = View.VISIBLE
+            showStatus(null)
+        } else {
+            hideError()
+            showStatus(getString(R.string.market_catalog_status_failed, reason))
+        }
+    }
+
+    private fun showStatus(text: String?) {
+        statusView.text = text.orEmpty()
+        statusView.visibility = if (text.isNullOrEmpty()) View.GONE else View.VISIBLE
+    }
+
+    private fun hideError() {
+        errorGroup.visibility = View.GONE
+    }
+
+    private fun setRefreshInProgress(inProgress: Boolean) {
+        refreshButton.isEnabled = !inProgress
+    }
+
+    private fun currentCatalogUrl(): String =
+        AppSettings(requireContext()).loadMarketCatalogUrl().ifBlank { ModelMarketCatalog.DEFAULT_CATALOG_URL }
+
+    private fun loadCachedCatalog(url: String): CachedCatalog? {
+        val cached = catalogStore.load(url) ?: return null
+        val parsed = try {
+            ModelMarketCatalogParser.parse(cached.document)
+        } catch (_: Exception) {
+            // 缓存内容不合法等同没有缓存；保留文件只影响状态展示。
+            return null
+        }
+        return CachedCatalog(filterByAppVersion(parsed.models), cached.fetchedAtEpochMs)
+    }
+
+    /** 跳过要求更高应用版本的目录条目（minAppVersionCode）。 */
+    private fun filterByAppVersion(models: List<MarketModel>): List<MarketModel> =
+        models.filter { it.minAppVersionCode <= BuildConfig.VERSION_CODE }
+
+    private fun applyCatalogUrlOverride() {
+        val input = urlInput.text.toString().trim()
+        if (input.isNotEmpty() && !input.startsWith("http://") && !input.startsWith("https://")) {
+            Toast.makeText(requireContext(), R.string.market_catalog_source_invalid, Toast.LENGTH_LONG).show()
+            return
+        }
+        AppSettings(requireContext()).saveMarketCatalogUrl(input)
+        Toast.makeText(requireContext(), R.string.market_catalog_source_applied, Toast.LENGTH_SHORT).show()
+        switchCatalogSource()
+    }
+
+    private fun resetCatalogUrl() {
+        AppSettings(requireContext()).saveMarketCatalogUrl("")
+        urlInput.setText(ModelMarketCatalog.DEFAULT_CATALOG_URL)
+        switchCatalogSource()
+    }
+
+    private fun switchCatalogSource() {
+        // 地址切换后旧列表与旧缓存都不再属于当前地址；清空后按新地址重走缓存→刷新。
+        refreshJob?.cancel()
+        catalogModels = emptyList()
+        cachedFetchedAtMs = null
+        renderList()
+        startCatalogRefresh()
+    }
+
+    private fun formatTimestamp(epochMs: Long): String =
+        DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, Locale.getDefault())
+            .format(Date(epochMs))
+
+    private data class CachedCatalog(val models: List<MarketModel>, val fetchedAtEpochMs: Long)
 
     private fun addCard(model: MarketModel) {
         val card = layoutInflater.inflate(R.layout.item_market_model, listContainer, false)
@@ -371,7 +540,7 @@ class ModelMarketFragment : Fragment() {
     }
 
     private fun displayNameOf(modelId: String): String =
-        (ModelMarketCatalog.bundled + ModelMarketCatalog.models)
+        (ModelMarketCatalog.bundled + catalogModels)
             .firstOrNull { it.id == modelId }?.displayName ?: modelId
 
     private fun isBundled(model: MarketModel): Boolean =
@@ -407,5 +576,6 @@ class ModelMarketFragment : Fragment() {
 
     private companion object {
         const val TAG = "Voxstroke"
+        const val CATALOG_CACHE_DIR = "model_market"
     }
 }

@@ -27,6 +27,8 @@ internal data class MarketModel(
     /** Direct address of the upstream model package for models that ship inside the APK; empty when n/a. */
     val downloadUrl: String = "",
     val tags: List<String> = emptyList(),
+    /** Lowest app versionCode that may use this entry; 0 means no restriction. */
+    val minAppVersionCode: Int = 0,
     val files: List<MarketFile>,
 )
 

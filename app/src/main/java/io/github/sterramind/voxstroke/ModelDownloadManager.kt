@@ -34,9 +34,9 @@ internal object ModelDownloadManager {
     private const val BUFFER_SIZE = 64 * 1024
     private const val HTTP_PARTIAL_CONTENT = 206
     private const val HTTP_REQUESTED_RANGE_NOT_SATISFIABLE = 416
-    private const val USER_AGENT = "Voxstroke-ModelMarket"
-    private const val ID_PATTERN = "^[a-z0-9][a-z0-9._-]{0,63}$"
-    private const val SHA256_PATTERN = "^[0-9a-fA-F]{64}$"
+    internal const val USER_AGENT = "Voxstroke-ModelMarket"
+    internal const val ID_PATTERN = "^[a-z0-9][a-z0-9._-]{0,63}$"
+    internal const val SHA256_PATTERN = "^[0-9a-fA-F]{64}$"
     private const val STATUS_DOWNLOADING = "downloading"
     private const val STATUS_VERIFYING = "verifying"
     private const val STATUS_COMPLETED = "completed"
